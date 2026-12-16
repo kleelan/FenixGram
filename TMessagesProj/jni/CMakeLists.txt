@@ -231,7 +231,7 @@ set(NATIVE_LIB "tmessages.49")
 
 #tmessages
 add_library(${NATIVE_LIB} SHARED
-        ../../rust-jni/integration/jni_onload_stub.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../rust-jni/integration/jni_onload_stub.c
         audio.c
         webm_encoder.c
         image.cpp
@@ -354,6 +354,9 @@ target_link_libraries(${NATIVE_LIB}
         cpufeatures
         breakpad)
 
+# The app-owned Utilities JNI entry points are implemented in Rust. Keep the
+# existing C shim for JNI_OnLoad/JNI_OnUnload and link the per-ABI Rust archive
+# into this shared library.
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../rust-jni/integration/rust_link.cmake)
 
 if (EXTERA_HOOK_EMBEDDED)

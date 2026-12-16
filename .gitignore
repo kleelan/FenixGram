@@ -29,6 +29,7 @@ invisible.txt
 
 # All API key files
 API_KEYS*
+Google-sevices.json*
 
 # Kotlin compiler temp files
 .kotlin/
@@ -44,3 +45,6 @@ API_KEYS*
 **.project
 **/.settings
 **.classpath
+
+# Local tooling
+.android/

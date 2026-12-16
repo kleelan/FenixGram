@@ -11,8 +11,9 @@
  * Wiring: in TMessagesProj/jni/CMakeLists.txt, replace the `jni.c` entry in
  * add_library(${NATIVE_LIB} SHARED ...) with this file.
  *
- * The plugin-hooking branches (EXTERA_HOOK_EMBEDDED) from the original are
- * intentionally omitted: the plugin system is disabled for this rewrite.
+ * The plugin-hooking branch (EXTERA_HOOK_EMBEDDED) is preserved verbatim from
+ * the original jni.c so the Python plugin system keeps its native hook runtime
+ * in the `full` flavor.
  */
 
 #include <jni.h>

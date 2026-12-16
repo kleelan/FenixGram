@@ -1,6 +1,4 @@
-use tmessages::{
-    blur_argb_region, compute_chip_indicator, compute_toolbar_layout, step_spring,
-};
+use tmessages::{blur_argb_region, compute_chip_indicator, compute_toolbar_layout, step_spring};
 
 #[test]
 fn spring_converges_with_expressive_overshoot() {
@@ -24,20 +22,31 @@ fn spring_converges_with_expressive_overshoot() {
 
     assert!(settled, "spring did not settle within 4s");
     assert!((val - 1.0).abs() < 1e-3);
-    assert!(max_seen > 1.01, "expected slight expressive overshoot, got {max_seen}");
+    assert!(
+        max_seen > 1.01,
+        "expected slight expressive overshoot, got {max_seen}"
+    );
 }
 
 #[test]
 fn spring_handles_large_frame_hitch_stably() {
     let (val, vel, _) = step_spring(0.0, 1.0, 0.0, 800.0, 0.65, 1.5);
     assert!(val.is_finite() && vel.is_finite());
-    assert!(val >= 0.0 && val <= 1.5);
+    assert!((0.0..=1.5).contains(&val));
 }
 
 #[test]
 fn toolbar_layout_main_and_compact_invariants() {
     let mut main_out = vec![0.0f32; 3 * 4 + 3];
-    assert!(compute_toolbar_layout(3, 0.0, 120.0, 48.0, 8.0, false, &mut main_out));
+    assert!(compute_toolbar_layout(
+        3,
+        0.0,
+        120.0,
+        48.0,
+        8.0,
+        false,
+        &mut main_out
+    ));
     assert!((main_out[0] - 0.0).abs() < 1e-4);
     assert!((main_out[1] - 120.0).abs() < 1e-4);
     assert!((main_out[3] - 1.0).abs() < 1e-4);
@@ -46,7 +55,15 @@ fn toolbar_layout_main_and_compact_invariants() {
     assert!((main_out[7] - 0.0).abs() < 1e-4);
 
     let mut compact_out = vec![0.0f32; 4 * 4 + 3];
-    assert!(compute_toolbar_layout(4, 1.0, 40.0, 40.0, 4.0, true, &mut compact_out));
+    assert!(compute_toolbar_layout(
+        4,
+        1.0,
+        40.0,
+        40.0,
+        4.0,
+        true,
+        &mut compact_out
+    ));
     // Active index 1 should morph to squircle factor 0.30, inactive index 0 to circle 0.50
     assert!((compact_out[2] - 0.50).abs() < 1e-4);
     assert!((compact_out[4 + 2] - 0.30).abs() < 1e-4);
@@ -63,7 +80,12 @@ fn chip_indicator_stretches_mid_flight_and_lands_exact() {
 
     let mid = compute_chip_indicator(&xs, &ws, 0, 2, 0.5, 12.0).unwrap();
     let linear_w = (74.0 + 94.0) * 0.5;
-    assert!(mid.1 > linear_w, "expected stretch mid-flight: {} > {}", mid.1, linear_w);
+    assert!(
+        mid.1 > linear_w,
+        "expected stretch mid-flight: {} > {}",
+        mid.1,
+        linear_w
+    );
 
     let end = compute_chip_indicator(&xs, &ws, 0, 2, 1.0, 12.0).unwrap();
     assert!((end.0 - 148.0).abs() < 1e-4);

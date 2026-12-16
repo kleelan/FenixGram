@@ -28,7 +28,11 @@ pub fn step_spring(
     }
     if stiffness <= 0.0 || dt <= 0.0 {
         let settled = (target - value).abs() < VALUE_EPSILON && velocity.abs() < VELOCITY_EPSILON;
-        return (if settled { target } else { value }, if settled { 0.0 } else { velocity }, settled);
+        return (
+            if settled { target } else { value },
+            if settled { 0.0 } else { velocity },
+            settled,
+        );
     }
 
     let clamped_dt = dt.min(MAX_FRAME_DT);
@@ -155,6 +159,7 @@ pub fn compute_chip_indicator(
 
 /// Applies a fast 3-pass separable box blur (Gaussian approximation) in-place
 /// over the clamped `[rx, ry, rw, rh]` rectangle of an `ARGB_8888` pixel buffer.
+#[allow(clippy::too_many_arguments)]
 pub fn blur_argb_region(
     pixels: &mut [i32],
     width: usize,
