@@ -48,6 +48,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
+import androidx.core.math.MathUtils;
 import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -56,6 +57,8 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.TabIconsMode;
+import com.exteragram.messenger.fenix.FenixConfig;
+import com.exteragram.messenger.fenix.FenixNativeBridge;
 import com.exteragram.messenger.utils.folders.FolderUiHelper;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -337,7 +340,7 @@ public class FilterTabsView extends FrameLayout {
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            int w = currentTab.getWidth(false) + FolderUiHelper.getPaddingTab() + additionalTabWidth;
+            int w = currentTab.getWidth(false) + getTabHorizontalPadding() + additionalTabWidth;
             setMeasuredDimension(w, MeasureSpec.getSize(heightMeasureSpec));
         }
 
@@ -387,7 +390,20 @@ public class FilterTabsView extends FrameLayout {
                 unreadKey = Theme.key_chats_tabUnreadUnactiveBackground;
                 unreadOtherKey = Theme.key_chats_tabUnreadActiveBackground;
             }
-            if (animateToKey < 0) {
+            if (FenixConfig.getMd3ChipFolders()) {
+                final int chipFill = getFenixChipFillColor();
+                final int onChipText = getFenixOnChipTextColor(chipFill);
+                final int mutedText = getFenixInactiveTextColor();
+                if ((animatingIndicator || manualScrollingToId != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
+                    final float rawT = currentTab.id == id1 ? animatingIndicatorProgress : (1f - animatingIndicatorProgress);
+                    final float t = MathUtils.clamp((rawT - 0.12f) / 0.55f, 0f, 1f);
+                    textPaint.setColor(ColorUtils.blendARGB(mutedText, onChipText, t));
+                } else if (currentTab.id == id1) {
+                    textPaint.setColor(onChipText);
+                } else {
+                    textPaint.setColor(mutedText);
+                }
+            } else if (animateToKey < 0) {
                 if ((animatingIndicator || manualScrollingToId != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
                     textPaint.setColor(ColorUtils.blendARGB(Theme.getColor(otherKey, resourcesProvider), Theme.getColor(key, resourcesProvider), animatingIndicatorProgress));
                 } else {
@@ -535,23 +551,36 @@ public class FilterTabsView extends FrameLayout {
             }
 
             if (animateCounterEnter || counterText != null || showRemove && (isEditing || editingStartAnimationProgress != 0)) {
-                if (aBackgroundColorKey < 0) {
-                    textCounterPaint.setColor(Theme.getColor(backgroundColorKey, resourcesProvider));
-                } else {
-                    int color1 = Theme.getColor(backgroundColorKey, resourcesProvider);
-                    int color2 = Theme.getColor(aBackgroundColorKey, resourcesProvider);
-                    textCounterPaint.setColor(ColorUtils.blendARGB(color1, color2, animationValue));
-                }
-                if (Theme.hasThemeKey(unreadKey) && Theme.hasThemeKey(unreadOtherKey)) {
-                    int color1 = Theme.getColor(unreadKey, resourcesProvider);
-                    if ((animatingIndicator || manualScrollingToPosition != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
-                        int color3 = Theme.getColor(unreadOtherKey, resourcesProvider);
-                        counterPaint.setColor(ColorUtils.blendARGB(color3, color1, animatingIndicatorProgress));
+                if (FenixConfig.getMd3ChipFolders()) {
+                    final int chipFill = getFenixChipFillColor();
+                    final int onChipText = getFenixOnChipTextColor(chipFill);
+                    final boolean activeOrTarget = (currentTab.id == id1) && (!animatingIndicator && manualScrollingToId == -1 || animatingIndicatorProgress > 0.45f);
+                    if (activeOrTarget) {
+                        counterPaint.setColor(onChipText);
+                        textCounterPaint.setColor(chipFill);
                     } else {
-                        counterPaint.setColor(color1);
+                        counterPaint.setColor(getFenixInactiveTextColor());
+                        textCounterPaint.setColor(ColorUtils.setAlphaComponent(getFenixHeaderBgColor(), 255));
                     }
                 } else {
-                    counterPaint.setColor(textPaint.getColor());
+                    if (aBackgroundColorKey < 0) {
+                        textCounterPaint.setColor(Theme.getColor(backgroundColorKey, resourcesProvider));
+                    } else {
+                        int color1 = Theme.getColor(backgroundColorKey, resourcesProvider);
+                        int color2 = Theme.getColor(aBackgroundColorKey, resourcesProvider);
+                        textCounterPaint.setColor(ColorUtils.blendARGB(color1, color2, animationValue));
+                    }
+                    if (Theme.hasThemeKey(unreadKey) && Theme.hasThemeKey(unreadOtherKey)) {
+                        int color1 = Theme.getColor(unreadKey, resourcesProvider);
+                        if ((animatingIndicator || manualScrollingToPosition != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
+                            int color3 = Theme.getColor(unreadOtherKey, resourcesProvider);
+                            counterPaint.setColor(ColorUtils.blendARGB(color3, color1, animatingIndicatorProgress));
+                        } else {
+                            counterPaint.setColor(color1);
+                        }
+                    } else {
+                        counterPaint.setColor(textPaint.getColor());
+                    }
                 }
 
                 float x;
@@ -1044,6 +1073,9 @@ public class FilterTabsView extends FrameLayout {
             } else {
                 animatingIndicator = false;
                 setEnabled(true);
+                listView.invalidateViews();
+                listView.invalidate();
+                invalidate();
                 if (delegate != null) {
                     delegate.onPageScrolled(1.0f);
                 }
@@ -1072,12 +1104,16 @@ public class FilterTabsView extends FrameLayout {
         }
     };
 
+    private int getTabHorizontalPadding() {
+        return FenixConfig.getMd3ChipFolders() ? dp(20) : FolderUiHelper.getPaddingTab();
+    }
+
     public FilterTabsView(Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         this.resourcesProvider = resourcesProvider;
         textCounterPaint.setTextSize(dpf2(11f));
         textCounterPaint.setTypeface(AndroidUtilities.bold());
-        textPaint.setTextSize(dpf2(14f));
+        textPaint.setTextSize(dpf2(FenixConfig.getMd3ChipFolders() ? 13f : 14f));
         textPaint.setTypeface(AndroidUtilities.bold());
         deletePaint.setStyle(Paint.Style.STROKE);
         deletePaint.setStrokeCap(Paint.Cap.ROUND);
@@ -1103,7 +1139,9 @@ public class FilterTabsView extends FrameLayout {
 
             @Override
             protected void dispatchDraw(@NonNull Canvas canvas) {
-                // drawSelector(canvas);
+                if (FenixConfig.getMd3ChipFolders()) {
+                    drawFenixChipSelector(canvas);
+                }
                 super.dispatchDraw(canvas);
             }
 
@@ -1227,8 +1265,13 @@ public class FilterTabsView extends FrameLayout {
         itemAnimator.setDelayAnimations(false);
         listView.setItemAnimator(itemAnimator);
         listView.setSelectorType(9);
-        listView.setSelectorRadius(6);
-        ThemeBind.listSelectorColor(listView, selectorColorKey, resourcesProvider);
+        if (FenixConfig.getMd3ChipFolders()) {
+            listView.setSelectorRadius(16);
+            listView.setSelectorDrawableColor(Theme.multAlpha(Theme.isCurrentThemeDark() ? 0xFFFFFFFF : 0xFF000000, 0.08f));
+        } else {
+            listView.setSelectorRadius(6);
+            ThemeBind.listSelectorColor(listView, selectorColorKey, resourcesProvider);
+        }
         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false) {
 
             @Override
@@ -1270,7 +1313,9 @@ public class FilterTabsView extends FrameLayout {
         });
         ItemTouchHelper itemTouchHelper = new ItemTouchHelper(new TouchHelperCallback());
         itemTouchHelper.attachToRecyclerView(listView);
-        listViewPaddingH = Math.max(0, dp(23.5f) - FolderUiHelper.getPaddingTab() / 2);
+        listViewPaddingH = FenixConfig.getMd3ChipFolders()
+                ? dp(10)
+                : Math.max(0, dp(23.5f) - FolderUiHelper.getPaddingTab() / 2);
         listView.setPadding(listViewPaddingH, 0, listViewPaddingH, 0);
         listView.setClipToPadding(false);
         listView.setDrawSelectorBehind(true);
@@ -1457,7 +1502,7 @@ public class FilterTabsView extends FrameLayout {
         Tab tab = new Tab(id, text(text, entities), emoticon, noanimate);
         tab.isDefault = isDefault;
         tab.isLocked = isLocked;
-        allTabsWidth += tab.getWidth(true) + FolderUiHelper.getPaddingTab();
+        allTabsWidth += tab.getWidth(true) + getTabHorizontalPadding();
         tabs.add(tab);
     }
 
@@ -1476,7 +1521,7 @@ public class FilterTabsView extends FrameLayout {
         Tab tab = new Tab(id, text, emoticon, noanimate);
         tab.isDefault = isDefault;
         tab.isLocked = isLocked;
-        allTabsWidth += tab.getWidth(true) + FolderUiHelper.getPaddingTab();
+        allTabsWidth += tab.getWidth(true) + getTabHorizontalPadding();
         tabs.add(tab);
     }
 
@@ -1509,7 +1554,12 @@ public class FilterTabsView extends FrameLayout {
         activeTextColorKey = active;
         unactiveTextColorKey = unactive;
         selectorDrawable.setColor(Theme.getColor(tabLineColorKey, resourcesProvider));
-        ThemeBind.listSelectorColor(listView, selector, resourcesProvider);
+        if (FenixConfig.getMd3ChipFolders()) {
+            listView.setSelectorRadius(16);
+            listView.setSelectorDrawableColor(Theme.multAlpha(ColorUtils.calculateLuminance(getFenixHeaderBgColor()) < 0.45 ? 0xFFFFFFFF : 0xFF000000, 0.08f));
+        } else {
+            ThemeBind.listSelectorColor(listView, selector, resourcesProvider);
+        }
 
         listView.invalidateViews();
         listView.invalidate();
@@ -1525,7 +1575,9 @@ public class FilterTabsView extends FrameLayout {
         aUnactiveTextColorKey = unactive;
         aBackgroundColorKey = background;
         selectorColorKey = selector;
-        ThemeBind.listSelectorColor(listView, selectorColorKey, resourcesProvider);
+        if (!FenixConfig.getMd3ChipFolders()) {
+            ThemeBind.listSelectorColor(listView, selectorColorKey, resourcesProvider);
+        }
 
         colorChangeAnimator = new AnimatorSet();
         colorChangeAnimator.playTogether(ObjectAnimator.ofFloat(this, COLORS, 0.0f, 1.0f));
@@ -1572,14 +1624,130 @@ public class FilterTabsView extends FrameLayout {
             positionToWidth.put(a, tabWidth);
             positionToCount.put(a, tabs.get(a).counter);
             positionToX.put(a, xOffset + additionalTabWidth / 2);
-            xOffset += tabWidth + FolderUiHelper.getPaddingTab() + additionalTabWidth;
+            xOffset += tabWidth + getTabHorizontalPadding() + additionalTabWidth;
+        }
+    }
+
+    private int getFenixHeaderBgColor() {
+        int bg = Theme.getColor(backgroundColorKey, resourcesProvider);
+        if (aBackgroundColorKey >= 0) {
+            bg = ColorUtils.blendARGB(bg, Theme.getColor(aBackgroundColorKey, resourcesProvider), animationValue);
+        }
+        return bg;
+    }
+
+    private int getFenixChipFillColor() {
+        final int headerBg = ColorUtils.setAlphaComponent(getFenixHeaderBgColor(), 255);
+        if (ColorUtils.calculateLuminance(headerBg) < 0.45) {
+            return 0xFFE4E4E8;
+        }
+        int accent = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
+        if (ColorUtils.calculateContrast(ColorUtils.setAlphaComponent(accent, 255), headerBg) < 2.2) {
+            accent = 0xFF1F1F24;
+        }
+        return accent;
+    }
+
+    private int getFenixOnChipTextColor(int chipFill) {
+        return ColorUtils.calculateLuminance(chipFill) > 0.42 ? 0xFF1A1A1D : 0xFFFFFFFF;
+    }
+
+    private int getFenixInactiveTextColor() {
+        final int opaqueHeader = ColorUtils.setAlphaComponent(getFenixHeaderBgColor(), 255);
+        final boolean darkHeader = ColorUtils.calculateLuminance(opaqueHeader) < 0.45;
+        int raw = Theme.getColor(unactiveTextColorKey, resourcesProvider);
+        int opaqueRaw = ColorUtils.setAlphaComponent(raw, 255);
+        if (ColorUtils.calculateContrast(opaqueRaw, opaqueHeader) < 3.5) {
+            return darkHeader ? 0xFFD8D8DE : 0xFF49454F;
+        }
+        return raw;
+    }
+
+    private final Paint fenixChipPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF fenixChipRect = new RectF();
+    private final float[] fenixChipXs = new float[2];
+    private final float[] fenixChipWs = new float[2];
+    private final float[] fenixChipOut = new float[2];
+
+    private void drawFenixChipSelector(Canvas canvas) {
+        final int height = listView.getMeasuredHeight();
+        if (height <= 0) {
+            return;
+        }
+        float indicatorX = 0f;
+        float indicatorWidth = 0f;
+        final float padX = dp(9) + additionalTabWidth / 2f;
+        if (animatingIndicator || manualScrollingToPosition != -1) {
+            final int idx1 = animatingIndicator ? previousPosition : currentPosition;
+            final int idx2 = animatingIndicator ? currentPosition : manualScrollingToPosition;
+            final RecyclerView.ViewHolder h1 = listView.findViewHolderForAdapterPosition(idx1);
+            final RecyclerView.ViewHolder h2 = listView.findViewHolderForAdapterPosition(idx2);
+            if (h1 != null && h2 != null) {
+                final TabView tv1 = (TabView) h1.itemView;
+                final TabView tv2 = (TabView) h2.itemView;
+                final float w1 = Math.max(dp(16), tv1.animateTabWidth ? lerp(tv1.animateFromTabWidth, tv1.tabWidth, tv1.changeProgress) : tv1.tabWidth);
+                final float vw1 = tv1.animateTabWidth ? lerp(tv1.animateFromTabWidth + dp(20), tv1.getMeasuredWidth(), tv1.changeProgress) : tv1.getMeasuredWidth();
+                final float w2 = Math.max(dp(16), tv2.animateTabWidth ? lerp(tv2.animateFromTabWidth, tv2.tabWidth, tv2.changeProgress) : tv2.tabWidth);
+                final float vw2 = tv2.animateTabWidth ? lerp(tv2.animateFromTabWidth + dp(20), tv2.getMeasuredWidth(), tv2.changeProgress) : tv2.getMeasuredWidth();
+                fenixChipXs[0] = tv1.getX() + (vw1 - w1) / 2f;
+                fenixChipXs[1] = tv2.getX() + (vw2 - w2) / 2f;
+                fenixChipWs[0] = w1;
+                fenixChipWs[1] = w2;
+                if (FenixNativeBridge.computeChipIndicator(fenixChipXs, fenixChipWs, 0, 1, animatingIndicatorProgress, padX, fenixChipOut)) {
+                    indicatorX = fenixChipOut[0];
+                    indicatorWidth = fenixChipOut[1];
+                }
+            } else {
+                int firstPos = layoutManager.findFirstVisibleItemPosition();
+                if (firstPos != RecyclerListView.NO_POSITION) {
+                    RecyclerListView.ViewHolder holder = listView.findViewHolderForAdapterPosition(firstPos);
+                    if (holder != null) {
+                        float scrollShift = additionalTabWidth != 0
+                                ? getTabHorizontalPadding() / 2f
+                                : -(positionToX.get(firstPos) - holder.itemView.getLeft()) + getTabHorizontalPadding() / 2f;
+                        fenixChipXs[0] = positionToX.get(idx1) + scrollShift;
+                        fenixChipXs[1] = positionToX.get(idx2) + scrollShift;
+                        fenixChipWs[0] = positionToWidth.get(idx1);
+                        fenixChipWs[1] = positionToWidth.get(idx2);
+                        if (FenixNativeBridge.computeChipIndicator(fenixChipXs, fenixChipWs, 0, 1, animatingIndicatorProgress, padX, fenixChipOut)) {
+                            indicatorX = fenixChipOut[0];
+                            indicatorWidth = fenixChipOut[1];
+                        }
+                    }
+                }
+            }
+        } else {
+            RecyclerListView.ViewHolder holder = listView.findViewHolderForAdapterPosition(currentPosition);
+            if (holder != null) {
+                final TabView tabView = (TabView) holder.itemView;
+                final float wC = tabView.animateTabWidth
+                        ? lerp(tabView.animateFromTabWidth, tabView.tabWidth, tabView.changeProgress)
+                        : tabView.tabWidth;
+                final float baseW = Math.max(dp(16), wC);
+                final float viewW = tabView.animateTabWidth
+                        ? lerp(tabView.animateFromTabWidth + dp(20), tabView.getMeasuredWidth(), tabView.changeProgress)
+                        : tabView.getMeasuredWidth();
+                fenixChipXs[0] = tabView.getX() + (viewW - baseW) / 2f;
+                fenixChipWs[0] = baseW;
+                if (FenixNativeBridge.computeChipIndicator(fenixChipXs, fenixChipWs, 0, 0, 0f, padX, fenixChipOut)) {
+                    indicatorX = fenixChipOut[0];
+                    indicatorWidth = fenixChipOut[1];
+                }
+            }
+        }
+        if (indicatorWidth > 0f) {
+            fenixChipPaint.setColor(getFenixChipFillColor());
+            final float chipH = Math.min(dp(32), height - dp(4));
+            final float top = (height - chipH) / 2f;
+            fenixChipRect.set(indicatorX, top, indicatorX + indicatorWidth, top + chipH);
+            canvas.drawRoundRect(fenixChipRect, chipH / 2f, chipH / 2f, fenixChipPaint);
         }
     }
 
     @Override
     protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
         boolean result = super.drawChild(canvas, child, drawingTime);
-        if (child == listView) {
+        if (child == listView && !FenixConfig.getMd3ChipFolders()) {
             drawSelector(canvas);
         }
         long newTime = SystemClock.elapsedRealtime();
@@ -1662,10 +1830,10 @@ public class FilterTabsView extends FrameLayout {
                     float prevH = positionToCount.get(idx1) != 0 ? 1 : 0;
                     float newH = positionToCount.get(idx2) != 0 ? 1 : 0;
                     if (additionalTabWidth != 0) {
-                        indicatorX = lerp(prevX, newX, animatingIndicatorProgress) + FolderUiHelper.getPaddingTab() / 2f;
+                        indicatorX = lerp(prevX, newX, animatingIndicatorProgress) + getTabHorizontalPadding() / 2f;
                     } else {
                         int x = positionToX.get(position);
-                        indicatorX = lerp(prevX, newX, animatingIndicatorProgress) - (x - holder.itemView.getLeft()) + FolderUiHelper.getPaddingTab() / 2f;
+                        indicatorX = lerp(prevX, newX, animatingIndicatorProgress) - (x - holder.itemView.getLeft()) + getTabHorizontalPadding() / 2f;
                     }
                     indicatorWidth = lerp(prevW, newW, animatingIndicatorProgress);
                     counterVisible = lerp(prevH, newH, animatingIndicatorProgress);
@@ -1710,8 +1878,12 @@ public class FilterTabsView extends FrameLayout {
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         clipPath.rewind();
-        clipPath.addRoundRect(dp(9), dp(9), w - dp(9), h - dp(9),
-            dp(16), dp(16), Path.Direction.CW);
+        if (FenixConfig.getMd3ChipFolders()) {
+            clipPath.addRect(0, 0, w, h, Path.Direction.CW);
+        } else {
+            clipPath.addRoundRect(dp(9), dp(9), w - dp(9), h - dp(9),
+                    dp(16), dp(16), Path.Direction.CW);
+        }
     }
 
     @Override
@@ -1741,7 +1913,7 @@ public class FilterTabsView extends FrameLayout {
                     for (int a = 0; a < tabs.size(); a++) {
                         Tab tab = tabs.get(a);
                         if (tab != firstTab) {
-                            otherTabsWidth += tab.getWidth(true) + FolderUiHelper.getPaddingTab();
+                            otherTabsWidth += tab.getWidth(true) + getTabHorizontalPadding();
                         }
                     }
 
@@ -1749,14 +1921,14 @@ public class FilterTabsView extends FrameLayout {
                     String shortTitle = LocaleController.getString(R.string.FilterAllChatsShort);
 
                     firstTab.setTitle(longTitle, null, false);
-                    int longFirstTabWidth = firstTab.getWidth(true) + FolderUiHelper.getPaddingTab();
+                    int longFirstTabWidth = firstTab.getWidth(true) + getTabHorizontalPadding();
 
                     firstTab.setTitle(!isStaticAllChats && otherTabsWidth + longFirstTabWidth > width ? shortTitle : longTitle, null, false);
-                    allTabsWidth = otherTabsWidth + firstTab.getWidth(true) + FolderUiHelper.getPaddingTab();
+                    allTabsWidth = otherTabsWidth + firstTab.getWidth(true) + getTabHorizontalPadding();
                 }
                 trueTabsWidth = allTabsWidth;
                 int prevWidth = additionalTabWidth;
-                additionalTabWidth = trueTabsWidth < width ? (width - trueTabsWidth) / tabs.size() : 0;
+                additionalTabWidth = (!FenixConfig.getMd3ChipFolders() && trueTabsWidth < width) ? (width - trueTabsWidth) / tabs.size() : 0;
                 if (prevWidth != additionalTabWidth) {
                     ignoreLayout = true;
                     RecyclerView.ItemAnimator animator = listView.getItemAnimator();
@@ -1934,7 +2106,7 @@ public class FilterTabsView extends FrameLayout {
                 requestLayout();
                 allTabsWidth = 0;
                 for (int b = 0; b < N; b++) {
-                    allTabsWidth += tabs.get(b).getWidth(true) + FolderUiHelper.getPaddingTab();
+                    allTabsWidth += tabs.get(b).getWidth(true) + getTabHorizontalPadding();
                 }
                 break;
             }
@@ -1966,7 +2138,7 @@ public class FilterTabsView extends FrameLayout {
             }
             allTabsWidth = 0;
             for (int b = 0, N = tabs.size(); b < N; b++) {
-                allTabsWidth += tabs.get(b).getWidth(true) + FolderUiHelper.getPaddingTab();
+                allTabsWidth += tabs.get(b).getWidth(true) + getTabHorizontalPadding();
             }
         }
     }

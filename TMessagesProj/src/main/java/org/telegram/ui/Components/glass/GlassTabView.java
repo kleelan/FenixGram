@@ -82,6 +82,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         @Override
         public void setValue(GlassTabView tab, float value) {
             tab.indicatorSizeProgress = value;
+            tab.updateFenixHorizontalLayout();
             tab.invalidate();
         }
     };
@@ -108,6 +109,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private boolean usePremiumCounter;
     private boolean useMainTabSelectedIndicator;
     private boolean mainNavigationTab;
+    private boolean fenixMainExpressive;
+    private boolean fenixCompactExpressive;
     private boolean labelHidden;
     private boolean drawingScrim;
     private SpringAnimation indicatorSizeSpring;
@@ -162,14 +165,45 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         checkVisualWidth();
+        updateFenixHorizontalLayout();
     }
 
     private void checkVisualWidth() {
+        if (fenixMainExpressive) {
+            updateFenixHorizontalLayout();
+            return;
+        }
         if (hasVisualWidth) {
             final float offset = (visualWidth - getMeasuredWidth()) / 2f;
             imageView.setTranslationX(offset);
+            if (backupImageView != null) {
+                backupImageView.setTranslationX(offset);
+            }
             textView.setTranslationX(offset);
         }
+    }
+
+    private void updateFenixHorizontalLayout() {
+        if (!fenixMainExpressive) {
+            return;
+        }
+        final float viewW = hasVisualWidth ? visualWidth : getMeasuredWidth();
+        final float visualCenterOffset = hasVisualWidth ? (visualWidth - getMeasuredWidth()) / 2f : 0f;
+        final float widthFactor = viewW > 0 ? MathUtils.clamp((viewW - dp(54)) / dp(36), 0f, 1f) : 1f;
+        final float factor = Math.min(MathUtils.clamp(indicatorSizeProgress, 0f, 1f), widthFactor);
+        final float iconW = dp(22);
+        final float gap = dp(6);
+        final float maxTextW = Math.max(0f, viewW - dp(22) - iconW - gap);
+        final float textW = labelHidden ? 0f : Math.min(measureTextWidth(), maxTextW);
+        final float iconShift = -(gap + textW) * 0.5f * factor;
+        imageView.setTranslationX(visualCenterOffset + iconShift);
+        if (backupImageView != null) {
+            backupImageView.setTranslationX(visualCenterOffset + iconShift);
+        }
+        textView.setTranslationX(visualCenterOffset + (iconW + gap) * 0.5f);
+        final float textAlpha = MathUtils.clamp((factor - 0.15f) / 0.75f, 0f, 1f);
+        textView.setAlpha(textAlpha);
+        textView.setVisibility(textAlpha > 0.01f && !labelHidden ? VISIBLE : INVISIBLE);
     }
 
     private static final RectF tmpRectF = new RectF();
@@ -196,7 +230,42 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final float viewWidth = hasVisualWidth ? visualWidth : getWidth();
         final float selectedFactor = hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue();
         final float indicatorFactor = useMainTabSelectedIndicator ? indicatorSizeProgress : selectedFactor;
-        if (indicatorFactor > 0 && !skipDrawSelector) {
+        final boolean fenixPillMode = fenixMainExpressive || fenixCompactExpressive;
+        if (!skipDrawSelector && fenixPillMode) {
+            final float clamped = MathUtils.clamp(indicatorFactor, 0f, 1f);
+            final float attach = MathUtils.clamp(attachScale, 0, 1);
+            final int bg = ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), 255);
+            final int onBg = ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), 255);
+            final int accent = ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider), 255);
+            if (fenixMainExpressive) {
+                if (clamped > 0f && viewWidth > 0f && getHeight() > 0) {
+                    tmpRectF.set(0f, 0f, viewWidth, getHeight());
+                    final int activeColor = Theme.isCurrentThemeDark()
+                            ? ColorUtils.blendARGB(ColorUtils.blendARGB(bg, onBg, 0.16f), accent, 0.22f)
+                            : ColorUtils.blendARGB(bg, accent, 0.18f);
+                    paintCounterBackground.setColor(Theme.multAlpha(activeColor, clamped));
+                    final float r = tmpRectF.height() / 2f;
+                    canvas.save();
+                    canvas.scale(attach, attach, tmpRectF.centerX(), tmpRectF.centerY());
+                    canvas.drawRoundRect(tmpRectF, r, r, paintCounterBackground);
+                    canvas.restore();
+                }
+            } else if (clamped > 0f && viewWidth > 0f && getHeight() > 0) {
+                final float size = Math.min(Math.min(viewWidth, getHeight()), dp(40));
+                final float cx = viewWidth / 2f;
+                final float cy = getHeight() / 2f;
+                tmpRectF.set(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f);
+                final int activeColor = Theme.isCurrentThemeDark()
+                        ? ColorUtils.blendARGB(ColorUtils.blendARGB(bg, onBg, 0.16f), accent, 0.22f)
+                        : ColorUtils.blendARGB(bg, accent, 0.24f);
+                paintCounterBackground.setColor(Theme.multAlpha(activeColor, clamped));
+                final float r = lerp(size * 0.50f, dp(12), clamped);
+                canvas.save();
+                canvas.scale(attach, attach, cx, cy);
+                canvas.drawRoundRect(tmpRectF, r, r, paintCounterBackground);
+                canvas.restore();
+            }
+        } else if (indicatorFactor > 0 && !skipDrawSelector) {
             final float scale;
             if (useMainTabSelectedIndicator) {
                 paintCounterBackground.setColor(MainTabsUiHelper.getMainTabSelectedIndicatorColor(colorSelected, MathUtils.clamp(indicatorFactor, 0, 1)));
@@ -220,16 +289,32 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final boolean saveLayer = hasCounter > 0;
         if (saveLayer) {
             canvas.saveLayer(0, 0, viewWidth, getHeight(), null);
+        } else if (fenixPillMode) {
+            canvas.save();
+            canvas.clipRect(0, 0, viewWidth, getHeight());
         }
 
         super.dispatchDraw(canvas);
+
+        if (!saveLayer && fenixPillMode) {
+            canvas.restore();
+        }
 
         if (hasCounter > 0) {
             canvas.save();
 
             final float gap = dpf2(1.33f);
-            final float cx = viewWidth / 2f + dpf2(11);
-            final float cy = MainTabsUiHelper.getMainTabCounterCenterY(mainNavigationTab);
+            final float iconDeltaX;
+            if (fenixMainExpressive) {
+                final float visualCenterOffset = hasVisualWidth ? (visualWidth - getMeasuredWidth()) / 2f : 0f;
+                iconDeltaX = imageView.getTranslationX() - visualCenterOffset;
+            } else {
+                iconDeltaX = 0f;
+            }
+            final float cx = viewWidth / 2f + dpf2(11) + iconDeltaX;
+            final float cy = (fenixMainExpressive || fenixCompactExpressive)
+                    ? getHeight() / 2f - dpf2(7)
+                    : MainTabsUiHelper.getMainTabCounterCenterY(mainNavigationTab);
             final float height = dpf2(16);
             final float width = Math.max(height, counter.getCurrentWidth() + dp(8));
             final float rOuter = dpf2(9.333f);
@@ -328,6 +413,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 colorSpring.cancel();
                 indicatorSizeProgress = target;
                 colorProgress = target;
+                updateFenixHorizontalLayout();
                 applyColors();
                 invalidate();
             }
@@ -356,9 +442,18 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private boolean needUpdateBackupViewColor;
 
     private void applyColors() {
-        final float factor = useMainTabSelectedIndicator ? colorProgress : isSelectedAnimator.getFloatValue();
-        final int color = ColorUtils.blendARGB(colorDefault, colorSelected, factor);
-        final int colorText = ColorUtils.blendARGB(colorDefault, colorSelectedText, factor);
+        final float factor = MathUtils.clamp(useMainTabSelectedIndicator ? colorProgress : isSelectedAnimator.getFloatValue(), 0f, 1f);
+        final int color;
+        final int colorText;
+        if (fenixMainExpressive || fenixCompactExpressive) {
+            final int onBg = ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), 255);
+            final int inactive = ColorUtils.setAlphaComponent(onBg, Theme.isCurrentThemeDark() ? 168 : 156);
+            final int active = onBg;
+            color = colorText = ColorUtils.blendARGB(inactive, active, factor);
+        } else {
+            color = ColorUtils.blendARGB(colorDefault, colorSelected, factor);
+            colorText = ColorUtils.blendARGB(colorDefault, colorSelectedText, factor);
+        }
 
         final PorterDuffColorFilter filter = new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN);
         if (backupImageView != null && needUpdateBackupViewColor) {
@@ -378,7 +473,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     @Override
     public void updateColors() {
         // every theme frame: applyColors allocates a color filter, so only when a color changed
-        if (colorDefault != Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider) ||
+        if (fenixMainExpressive || fenixCompactExpressive ||
+            colorDefault != Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider) ||
             colorSelected != Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider) ||
             colorSelectedText != Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider)) {
             updateColorsLottie();
@@ -592,6 +688,40 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     private void setMainTabStyle() {
         mainNavigationTab = true;
+        fenixMainExpressive = MainTabsUiHelper.isFenixMainExpressiveToolbar();
+        fenixCompactExpressive = MainTabsUiHelper.isFenixCompactToolbar();
+        if (fenixMainExpressive) {
+            imageView.setLayoutParams(LayoutHelper.createFrame(22, 22, Gravity.CENTER));
+            if (backupImageView != null) {
+                backupImageView.setLayoutParams(LayoutHelper.createFrame(22, 22, Gravity.CENTER));
+            }
+            textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
+            textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f);
+            textView.setIncludeFontPadding(false);
+            textView.setTypeface(AndroidUtilities.bold());
+            defaultTextPaint.setTextSize(dp(13f));
+            setClipChildren(true);
+            useMainTabSelectedIndicator = true;
+            indicatorSizeSpring = MainTabsUiHelper.createMaterial3IndicatorSizeSpring(this, INDICATOR_SIZE_PROGRESS);
+            colorSpring = MainTabsUiHelper.createMaterial3ColorSpring(this, COLOR_PROGRESS);
+            updateFenixHorizontalLayout();
+            applyColors();
+            return;
+        }
+        if (fenixCompactExpressive) {
+            labelHidden = true;
+            textView.setVisibility(GONE);
+            setContentDescription(textView.getText());
+            imageView.setLayoutParams(LayoutHelper.createFrame(22, 22, Gravity.CENTER));
+            if (backupImageView != null) {
+                backupImageView.setLayoutParams(LayoutHelper.createFrame(22, 22, Gravity.CENTER));
+            }
+            useMainTabSelectedIndicator = true;
+            indicatorSizeSpring = MainTabsUiHelper.createMaterial3IndicatorSizeSpring(this, INDICATOR_SIZE_PROGRESS);
+            colorSpring = MainTabsUiHelper.createMaterial3ColorSpring(this, COLOR_PROGRESS);
+            applyColors();
+            return;
+        }
         imageView.setLayoutParams(LayoutHelper.createFrame(
                 24, 24, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, MainTabsUiHelper.getMainTabIconTopDp(), 0, 0
         ));
@@ -690,6 +820,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             final int width = (int) (measureAttachTabWidth()) + additionalWidth;
             super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), heightMeasureSpec);
         } else {
+            if (fenixMainExpressive && !labelHidden) {
+                textView.setMaxWidth(Math.max(dp(32), MeasureSpec.getSize(widthMeasureSpec) - dp(48)));
+            }
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
         }
     }

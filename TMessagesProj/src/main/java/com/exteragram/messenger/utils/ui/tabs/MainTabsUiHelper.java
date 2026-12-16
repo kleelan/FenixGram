@@ -35,6 +35,7 @@ import androidx.dynamicanimation.animation.SpringForce;
 
 import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.config.BottomNavigationBar;
+import com.exteragram.messenger.fenix.FenixConfig;
 import com.exteragram.messenger.utils.ui.material.Material3Tokens;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -73,19 +74,41 @@ public final class MainTabsUiHelper {
     private MainTabsUiHelper() {
     }
 
+    public static boolean isFenixExpressiveToolbar() {
+        return FenixConfig.getMd3ExpressiveToolbar() || FenixConfig.getMd3CompactToolbar();
+    }
+
+    public static boolean isFenixCompactToolbar() {
+        return FenixConfig.getMd3CompactToolbar();
+    }
+
+    public static boolean isFenixMainExpressiveToolbar() {
+        return FenixConfig.getMd3ExpressiveToolbar() && !FenixConfig.getMd3CompactToolbar();
+    }
+
     public static boolean isMaterial3NavigationBar() {
-        return ExteraConfig.getNewNavigationBarStyle();
+        return ExteraConfig.getNewNavigationBarStyle() && !isFenixExpressiveToolbar();
     }
 
     private static int getMaterial3ContainerHeightDp() {
         return ExteraConfig.getHideNavigationBarLabels() ? MATERIAL3_NAV_BAR_ICON_ONLY_CONTAINER_HEIGHT_DP : MATERIAL3_NAV_BAR_CONTAINER_HEIGHT_DP;
     }
 
+    public static int getFenixPillHeightDp() {
+        return isFenixCompactToolbar() ? 60 : 54;
+    }
+
     public static int getTabsViewHeightDp() {
+        if (isFenixExpressiveToolbar()) {
+            return getFenixPillHeightDp() + 20;
+        }
         return isMaterial3NavigationBar() ? getMaterial3ContainerHeightDp() : DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS;
     }
 
     public static int getTabsFabOffsetDp() {
+        if (isFenixExpressiveToolbar()) {
+            return getFenixPillHeightDp() + 20;
+        }
         return isMaterial3NavigationBar() ? getMaterial3ContainerHeightDp() : FLOATING_TABS_FAB_OFFSET_DP;
     }
 
@@ -102,16 +125,32 @@ public final class MainTabsUiHelper {
     }
 
     private static int getTabsViewHeight(int bottomInset) {
+        if (isFenixExpressiveToolbar()) {
+            return dp(getFenixPillHeightDp());
+        }
         return isMaterial3NavigationBar()
                 ? dp(getMaterial3ContainerHeightDp()) + bottomInset
                 : dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS);
     }
 
     private static int getTabsInnerPaddingVertical() {
+        if (isFenixExpressiveToolbar()) {
+            return dp(isFenixCompactToolbar() ? 6 : 5);
+        }
         return isMaterial3NavigationBar() ? 0 : dp(FLOATING_TABS_INNER_PADDING_DP);
     }
 
     public static void applyTabsLayoutStyle(MainTabsLayout tabsView) {
+        if (isFenixExpressiveToolbar()) {
+            final int pad = dp(isFenixCompactToolbar() ? 6 : 5);
+            tabsView.setPadding(pad, pad, pad, pad);
+            tabsView.setMaxWidth(0);
+            tabsView.setFillAvailableWidth(false);
+            tabsView.setSwipeSelectionEnabled(true);
+            tabsView.setDrawTopDivider(false);
+            tabsView.setFenixExpressiveMode(isFenixMainExpressiveToolbar(), isFenixCompactToolbar());
+            return;
+        }
         final boolean material3NavigationBar = isMaterial3NavigationBar();
         final int tabsPaddingH = material3NavigationBar ? 0 : dp(FLOATING_TABS_INNER_PADDING_DP);
         final int tabsPaddingV = getTabsInnerPaddingVertical();
@@ -120,9 +159,20 @@ public final class MainTabsUiHelper {
         tabsView.setFillAvailableWidth(material3NavigationBar);
         tabsView.setSwipeSelectionEnabled(!material3NavigationBar);
         tabsView.setDrawTopDivider(material3NavigationBar);
+        tabsView.setFenixExpressiveMode(false, false);
     }
 
     public static void applyTabsBottomInset(MainTabsLayout tabsView, View wrapper, int leftInset, int rightInset, int bottomInset) {
+        if (isFenixExpressiveToolbar()) {
+            final int desiredHeight = dp(getFenixPillHeightDp());
+            final var tabsLp = (ViewGroup.MarginLayoutParams) tabsView.getLayoutParams();
+            if (tabsLp.height != desiredHeight) {
+                tabsLp.height = desiredHeight;
+                tabsView.setLayoutParams(tabsLp);
+            }
+            wrapper.setPadding(leftInset, 0, rightInset, bottomInset + dp(12));
+            return;
+        }
         final int desiredHeight = getTabsViewHeight(bottomInset);
         final var tabsLp = (ViewGroup.MarginLayoutParams) tabsView.getLayoutParams();
         if (tabsLp.height != desiredHeight) {
@@ -175,6 +225,9 @@ public final class MainTabsUiHelper {
     }
 
     public static float getBackgroundRadius() {
+        if (isFenixExpressiveToolbar()) {
+            return dp(getFenixPillHeightDp() / 2f);
+        }
         return isMaterial3NavigationBar() ? 0 : dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f);
     }
 
@@ -189,6 +242,9 @@ public final class MainTabsUiHelper {
     }
 
     public static float getMainTabIconTopDp() {
+        if (isFenixExpressiveToolbar()) {
+            return 0f;
+        }
         if (isMaterial3NavigationBar()) {
             return getMaterial3IndicatorTopDp() + (MATERIAL3_NAV_BAR_ACTIVE_INDICATOR_HEIGHT_DP - MAIN_TAB_ICON_SIZE_DP) / 2f;
         }

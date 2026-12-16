@@ -19,6 +19,7 @@ pub mod aes_modes;
 pub mod crypto;
 pub mod fs_scan;
 pub mod jni_exports;
+pub mod md3_expressive;
 pub mod plugin_hash;
 pub mod plugin_meta;
 
@@ -26,5 +27,8 @@ pub mod plugin_meta;
 pub use aes_modes::{cbc_decrypt, cbc_encrypt, ctr128, ctr_seek, ige_decrypt, ige_encrypt};
 pub use crypto::{hmac_sha512, pbkdf2_hmac_sha512, sha512};
 pub use fs_scan::{clear_dir, dir_size, last_usage_file_time};
+pub use md3_expressive::{
+    blur_argb_region, compute_chip_indicator, compute_toolbar_layout, step_spring,
+};
 pub use plugin_hash::{sha256_bytes, sha256_file};
 pub use plugin_meta::{parse_file_cached, parse_metadata};

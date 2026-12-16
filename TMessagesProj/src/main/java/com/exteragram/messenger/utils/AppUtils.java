@@ -289,7 +289,7 @@ public class AppUtils {
     public static String getVersionText() {
         StringBuilder builder = new StringBuilder();
 
-        builder.append(LocaleUtils.getAppName())
+        builder.append(LocaleUtils.getFenixAppName())
                 .append(" ");
 
         if (BuildVars.IS_LITE_VERSION) {
@@ -307,9 +307,7 @@ public class AppUtils {
             FileLog.e(e);
         }
 
-        if (AppUtils.isAppModified()) {
-            builder.append("\nbased on @exteraGram");
-        }
+        builder.append("\nbased on @exteraGram");
 
         return builder.toString();
     }

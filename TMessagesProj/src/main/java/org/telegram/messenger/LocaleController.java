@@ -1613,13 +1613,16 @@ public class LocaleController {
             return "LOC_ERR:" + key;
         }
         if (res == R.string.AppUpdate || "AppUpdate".equals(key)) {
-            value = value.replaceAll("Telegram", "exteraGram");
+            value = value.replaceAll("Telegram", LocaleUtils.getAppName());
         }
         return value;
     }
 
     private static boolean isAppNameResource(String key, int res) {
-        if (res == R.string.AppName || res == R.string.AppNameBeta || res == R.string.exteraAppName) {
+        if (res == R.string.exteraAppName || "exteraAppName".equals(key)) {
+            return false;
+        }
+        if (res == R.string.AppName || res == R.string.AppNameBeta || res == R.string.fenixAppName) {
             return true;
         }
         return key != null && key.contains("AppName");

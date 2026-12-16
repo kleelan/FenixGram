@@ -28,6 +28,7 @@ import com.exteragram.messenger.pluginsEngine
 import com.exteragram.messenger.pluginsSafeMode
 import com.exteragram.messenger.preferences.MainPreferencesActivity
 import com.exteragram.messenger.preferences.OtherPreferencesActivity
+import com.exteragram.messenger.preferences.fenix.FenixMainPreferencesActivity
 import com.exteragram.messenger.preferences.utils.SettingsRegistry
 import com.exteragram.messenger.utils.chats.ChatUtils
 import org.telegram.messenger.AndroidUtilities
@@ -60,6 +61,11 @@ object IntentsController {
         "extera" to {
             AndroidUtilities.runOnUIThread {
                 LaunchActivity.instance.presentFragment(MainPreferencesActivity())
+            }
+        },
+        "fenix" to {
+            AndroidUtilities.runOnUIThread {
+                LaunchActivity.instance.presentFragment(FenixMainPreferencesActivity())
             }
         },
         "export" to {

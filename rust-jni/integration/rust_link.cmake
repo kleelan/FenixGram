@@ -26,6 +26,10 @@ set_target_properties(tmessages_rust PROPERTIES
     IMPORTED_LOCATION "${RUST_JNI_ARCHIVE}")
 
 set(RUST_JNI_EXPORTS
+    Java_com_exteragram_messenger_fenix_FenixNativeBridge_nativeBlurArgbRegion
+    Java_com_exteragram_messenger_fenix_FenixNativeBridge_nativeComputeChipIndicator
+    Java_com_exteragram_messenger_fenix_FenixNativeBridge_nativeComputeToolbarLayout
+    Java_com_exteragram_messenger_fenix_FenixNativeBridge_nativeStepSpring
     Java_org_telegram_messenger_Utilities_aesCbcEncryption
     Java_org_telegram_messenger_Utilities_aesCbcEncryptionByteArray
     Java_org_telegram_messenger_Utilities_aesCtrDecryption

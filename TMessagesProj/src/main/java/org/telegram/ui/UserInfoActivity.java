@@ -21,6 +21,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.exteragram.messenger.ExteraConfig;
+import com.exteragram.messenger.fenix.FenixConfig;
 import com.exteragram.messenger.api.model.NowPlayingServiceType;
 import com.exteragram.messenger.badges.BadgesController;
 import com.exteragram.messenger.nowplaying.NowPlayingController;
@@ -367,7 +368,10 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
         items.add(UItem.asHeader(getString(R.string.EditAccountInfoHeader)));
         if (user != null) {
             numberRow = items.size();
-            items.add(SettingsActivity.SettingCell.Factory.of(INFO_PHONE, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_calls, PhoneFormat.getInstance().format("+" + user.phone), getString(R.string.TapToChangePhone)));
+            CharSequence phoneText = FenixConfig.shouldHidePhoneNumber(user.id)
+                    ? getString(R.string.MobileHidden)
+                    : PhoneFormat.getInstance().format("+" + user.phone);
+            items.add(SettingsActivity.SettingCell.Factory.of(INFO_PHONE, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_calls, phoneText, getString(R.string.TapToChangePhone)));
         }
         usernameRow = items.size();
         if (UserObject.getPublicUsername(user) != null) {

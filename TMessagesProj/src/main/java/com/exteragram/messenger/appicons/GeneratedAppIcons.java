@@ -24,8 +24,13 @@ public final class GeneratedAppIcons {
 
     public static AppIcon[] create() {
         return new AppIcon[]{
-            AppIcon.of("default", "com.exteragram.messenger.DefaultIcon", "always", R.string.AppIconDefault, null, R.string.AppIconDefaultInfo, null, 0, "exteraGram", null, R.color.ic_background, true, R.mipmap.ic_launcher_foreground, R.drawable.ic_monochrome),
-            AppIcon.of("winter", "com.exteragram.messenger.WinterIcon", "winter", R.string.AppIconWinter, null, R.string.AppIconWinterInfo, null, 0, "exteraGram", null, R.mipmap.ic_launcher_winter_background, false, R.mipmap.ic_launcher_foreground, R.drawable.ic_monochrome),
+            AppIcon.of("default", "com.exteragram.messenger.DefaultIcon", "always", R.string.AppIconFenixMain, null, R.string.AppIconFenixMainInfo, null, 0xFF304FE8, null, "FenixGram", R.color.ic_fenix_blue_background, true, R.drawable.ic_fenix_main_foreground, R.drawable.ic_fenix_monochrome),
+            AppIcon.of("fenix_white", "com.exteragram.messenger.FenixWhiteIcon", "always", R.string.AppIconFenixWhite, null, 0, null, 0xFF304FE8, null, "FenixGram", R.color.white, true, R.drawable.ic_fenix_white_foreground, R.drawable.ic_fenix_monochrome),
+            AppIcon.of("fenix_black", "com.exteragram.messenger.FenixBlackIcon", "always", R.string.AppIconFenixBlack, null, 0, null, 0xFF304FE8, null, "FenixGram", R.color.ic_fenix_black_background, true, R.drawable.ic_fenix_main_foreground, R.drawable.ic_fenix_monochrome),
+            AppIcon.of("fenix_kleelan", "com.exteragram.messenger.FenixKleelanIcon", "always", R.string.AppIconFenixKleelan, null, 0, null, 0xFF304FE8, "kleelan", null, R.color.ic_fenix_black_background, true, R.drawable.ic_fenix_kleelan_foreground, R.drawable.ic_fenix_monochrome),
+            AppIcon.of("fenix_snowy", "com.exteragram.messenger.FenixSnowyIcon", "always", R.string.AppIconFenixSnowy, null, 0, null, 0xFF304FE8, null, "FenixGram", R.drawable.ic_fenix_snowy_background, false, R.drawable.ic_fenix_main_foreground, R.drawable.ic_fenix_monochrome),
+            AppIcon.of("exteragram", "com.exteragram.messenger.ExteraDefaultIcon", "always", R.string.AppIconExtera, null, R.string.AppIconDefaultInfo, null, 0, null, "exteraGram", R.color.ic_background, true, R.mipmap.ic_launcher_exteragram_foreground, R.drawable.ic_monochrome),
+            AppIcon.of("winter", "com.exteragram.messenger.WinterIcon", "winter", R.string.AppIconWinter, null, R.string.AppIconWinterInfo, null, 0, "exteraGram", null, R.mipmap.ic_launcher_winter_background, false, R.mipmap.ic_launcher_exteragram_foreground, R.drawable.ic_monochrome),
             AppIcon.of("monet", "com.exteragram.messenger.MonetIcon", "monet", R.string.AppIconMonet, null, R.string.AppIconMonetInfo, null, 0, "exteraGram", null, R.color.ic_background_monet, true, R.drawable.ic_foreground_monet, 0),
             AppIcon.of("orbit", "com.exteragram.messenger.OrbitIcon", "always", R.string.AppIconOrbit, null, R.string.AppIconOrbitInfo, null, 0, "exteraGram", null, R.color.ic_background, true, R.mipmap.ic_launcher_orbit_foreground, R.drawable.ic_monochrome_orbit),
             AppIcon.of("editor", "com.exteragram.messenger.EditorIcon", "always", R.string.AppIconEditor, null, R.string.AppIconEditorInfo, null, 0, "exteraGram", null, R.mipmap.ic_launcher_editor_background, false, R.mipmap.ic_launcher_editor_foreground, R.drawable.ic_monochrome),
@@ -56,6 +61,12 @@ public final class GeneratedAppIcons {
             AppIcon.of("osu", "com.exteragram.messenger.OsuIcon", "always", 0, "osu!", 0, null, 0, "ataeshi", null, R.mipmap.ic_launcher_osu_background, false, R.mipmap.ic_launcher_osu_foreground, R.drawable.ic_monochrome),
             AppIcon.of("google", "com.exteragram.messenger.GoogleIcon", "always", R.string.AppIconGoogle, null, R.string.AppIconGoogleInfo, null, 0, "exteraGram", null, R.color.white, true, R.mipmap.ic_launcher_google_foreground, R.drawable.ic_monochrome_google),
             AppIcon.of("google26", "com.exteragram.messenger.Google26Icon", "always", 0, "Google ’26", 0, null, 0, "Slucket", null, R.color.white, true, R.mipmap.ic_launcher_google26_foreground, R.drawable.ic_monochrome),
+            AppIcon.of("tg_default", "com.exteragram.messenger.TgDefaultIcon", "always", R.string.AppIconTelegram, null, 0, null, 0xFF2AABEE, null, "Telegram", R.drawable.ic_tg_classic_background, false, R.drawable.ic_tg_plane_white, R.drawable.ic_tg_monochrome),
+            AppIcon.of("tg_vintage", "com.exteragram.messenger.TgVintageIcon", "always", R.string.AppIconTelegramVintage, null, 0, null, 0xFF8C6239, null, "Telegram", R.color.ic_tg_vintage_background, true, R.drawable.ic_tg_plane_vintage, R.drawable.ic_tg_monochrome),
+            AppIcon.of("tg_aqua", "com.exteragram.messenger.TgAquaIcon", "always", R.string.AppIconTelegramAqua, null, 0, null, 0xFF0099CC, null, "Telegram", R.drawable.ic_tg_aqua_background, false, R.drawable.ic_tg_plane_white, R.drawable.ic_tg_monochrome),
+            AppIcon.of("tg_premium", "com.exteragram.messenger.TgPremiumIcon", "always", R.string.AppIconTelegramPremium, null, 0, null, 0xFF9C5BFF, null, "Telegram", R.drawable.ic_tg_premium_background, false, R.drawable.ic_tg_plane_white, R.drawable.ic_tg_monochrome),
+            AppIcon.of("tg_turbo", "com.exteragram.messenger.TgTurboIcon", "always", R.string.AppIconTelegramTurbo, null, 0, null, 0xFFFF5544, null, "Telegram", R.drawable.ic_tg_turbo_background, false, R.drawable.ic_tg_plane_white, R.drawable.ic_tg_monochrome),
+            AppIcon.of("tg_nox", "com.exteragram.messenger.TgNoxIcon", "always", R.string.AppIconTelegramNox, null, 0, null, 0xFF3EA8E5, null, "Telegram", R.color.ic_tg_nox_background, true, R.drawable.ic_tg_plane_nox, R.drawable.ic_tg_monochrome),
         };
     }
 }

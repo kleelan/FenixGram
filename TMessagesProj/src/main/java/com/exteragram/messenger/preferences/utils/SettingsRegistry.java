@@ -31,6 +31,9 @@ import com.exteragram.messenger.preferences.appearance.AppNavigationPreferencesA
 import com.exteragram.messenger.preferences.chats.ChatsPreferencesActivity;
 import com.exteragram.messenger.preferences.chats.InlineResultsPreferencesActivity;
 import com.exteragram.messenger.preferences.chats.SwipeActionsPreferencesActivity;
+import com.exteragram.messenger.preferences.fenix.FenixAppearancePreferencesActivity;
+import com.exteragram.messenger.preferences.fenix.FenixGeneralPreferencesActivity;
+import com.exteragram.messenger.preferences.fenix.FenixMainPreferencesActivity;
 import com.exteragram.messenger.utils.text.LocaleUtils;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -71,7 +74,10 @@ public class SettingsRegistry {
             Map.entry(PillStackPreferencesActivity.class, R.drawable.outline_header_search),
             Map.entry(FeedChannelsActivity.class, R.drawable.ic_feed),
             Map.entry(SwipeActionsPreferencesActivity.class, R.drawable.menu_reply),
-            Map.entry(InlineResultsPreferencesActivity.class, R.drawable.msg_calculator)
+            Map.entry(InlineResultsPreferencesActivity.class, R.drawable.msg_calculator),
+            Map.entry(FenixMainPreferencesActivity.class, R.drawable.ic_fenix_foreground_solid),
+            Map.entry(FenixGeneralPreferencesActivity.class, R.drawable.msg_media),
+            Map.entry(FenixAppearancePreferencesActivity.class, R.drawable.msg_theme)
     );
 
     public static List<String> newFeatures = List.of(

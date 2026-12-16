@@ -14456,7 +14456,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             blurredPhotoImage.draw(canvas);
         }
 
-        drawBlurredPhotoParticles(canvas);
+        if (currentMessageObject.hasMediaSpoilers()) {
+            drawBlurredPhotoParticles(canvas);
+        }
         canvas.restore();
     }
 

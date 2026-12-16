@@ -104,6 +104,8 @@ import com.exteragram.messenger.config.BottomNavigationBar;
 import com.exteragram.messenger.TabCounterMode;
 import com.exteragram.messenger.TabIconsMode;
 import com.exteragram.messenger.drawer.DrawerContainer;
+import com.exteragram.messenger.fenix.FenixCleanupHelper;
+import com.exteragram.messenger.fenix.FenixConfig;
 import com.exteragram.messenger.utils.folders.FolderCounters;
 import com.exteragram.messenger.drawer.MainMenuHelper;
 import com.exteragram.messenger.components.TranslateBeforeSendWrapper;
@@ -5345,12 +5347,21 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         if (filterTabsView != null) {
-            BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(filterTabsView, BlurredBackgroundProviderImpl.topPanel(resourceProvider));
-            filterTabsViewBackground.setRadius(dp(18));
-            filterTabsViewBackground.setPadding(dp(6.666f));
-            filterTabsView.setPadding(0, dp(7), 0, dp(7));
-            filterTabsView.setBlurredBackground(filterTabsViewBackground);
-            contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36 + 7 + 7, Gravity.TOP, 4, 0, 4, 0));
+            if (FenixConfig.getMd3ChipFolders()) {
+                BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryBlur.create(filterTabsView, BlurredBackgroundProviderImpl.tabsPanelNoShadow(resourceProvider));
+                filterTabsViewBackground.setRadius(0);
+                filterTabsViewBackground.setPadding(0);
+                filterTabsView.setBlurredBackground(filterTabsViewBackground);
+                filterTabsView.setPadding(0, dp(6), 0, dp(8));
+                contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36 + 7 + 7, Gravity.TOP, 0, 0, 0, 0));
+            } else {
+                BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(filterTabsView, BlurredBackgroundProviderImpl.topPanel(resourceProvider));
+                filterTabsViewBackground.setRadius(dp(18));
+                filterTabsViewBackground.setPadding(dp(6.666f));
+                filterTabsView.setBlurredBackground(filterTabsViewBackground);
+                filterTabsView.setPadding(0, dp(7), 0, dp(7));
+                contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36 + 7 + 7, Gravity.TOP, 4, 0, 4, 0));
+            }
         }
 
         if (fragmentSearchField != null) {
@@ -9315,7 +9326,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final boolean isVisible = !(shouldHideDialogsFabBySetting() || onlySelect && initialDialogsType != 10 || folderId != 0 || communityId != 0 || inPreviewMode || (searching && !onlySelect) || floatingButtonHidden);
 
         if (floatingButton3 != null) {
-            floatingButton3.setButtonVisible(isVisible, animated);
+            boolean showMainFab = isVisible && !(hasMainTabs && MainTabsUiHelper.isFenixExpressiveToolbar());
+            floatingButton3.setButtonVisible(showMainFab, animated);
         }
         if (floatingButtonStories != null) {
             boolean storiesVisible = isVisible && !ExteraConfig.getHideStories();
@@ -14026,6 +14038,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         });
         io.addGap();
         MainMenuHelper.addConfiguredItemOptions(io, mainMenuContext);
+        if (FenixConfig.getShowReadAllButton() && !ExteraConfig.getNavigationDrawer()) {
+            io.add(R.drawable.msg_markread, getString(R.string.FenixReadAll), () -> FenixCleanupHelper.readAllDialogs(currentAccount, this));
+        }
 
         if (ApplicationLoader.applicationLoaderInstance != null) {
             ApplicationLoader.applicationLoaderInstance.addItemOptions(io);

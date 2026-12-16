@@ -11,6 +11,10 @@
     <color name="ic_background">#E83030</color>
     <color name="ic_background_sus">#FFDE2A</color>
     <color name="ic_background_cyberpunk">#0C0E15</color>
+    <color name="ic_fenix_blue_background">#304FE8</color>
+    <color name="ic_fenix_black_background">#000000</color>
+    <color name="ic_tg_vintage_background">#F2E5C6</color>
+    <color name="ic_tg_nox_background">#17212B</color>
 
     <color name="black">#000000</color>
     <color name="white">#FFFFFF</color>

@@ -23,6 +23,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -72,6 +73,7 @@ import org.telegram.ui.Components.HintsController;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.ProxyDrawable;
+import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.BlurredBackgroundWithFadeDrawable;
 import org.telegram.ui.Components.blur3.RenderNodeWithHash;
@@ -152,6 +154,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private UpdateLayoutWrapper updateLayoutWrapper;
     private FrameLayout tabsViewWrapper;
+    private LinearLayout fenixExpressiveRow;
+    private FrameLayout fenixExpressiveFab;
+    private ImageView fenixExpressiveFabIcon;
+    private int fenixSelectedTabPosition = -1;
     private MainTabsLayout tabsView;
     private BlurredBackgroundDrawable tabsViewBackground;
     private View fadeView;
@@ -538,7 +544,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsViewBackground = iBlur3FactoryGlass.create(tabsView, BlurredBackgroundProviderImpl.mainTabs(resourceProvider));
         tabsViewBackground.setRadius(MainTabsUiHelper.getBackgroundRadius());
         tabsViewBackground.setPadding(MainTabsUiHelper.getBackgroundInset());
-        tabsView.setBackground(tabsViewBackground);
 
         BlurredBackgroundDrawableViewFactory iBlur3FactoryFade = new BlurredBackgroundDrawableViewFactory(iBlur3SourceColor);
         iBlur3FactoryFade.setSourceRootView(viewPositionWatcher, contentView);
@@ -552,8 +557,38 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         tabsViewWrapper = new FrameLayout(context);
         tabsViewWrapper.setOnClickListener(v -> {});
-        tabsViewWrapper.addView(tabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, MainTabsUiHelper.getTabsViewHeightDp(), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        if (MainTabsUiHelper.isFenixExpressiveToolbar()) {
+            fenixExpressiveRow = new LinearLayout(context);
+            fenixExpressiveRow.setOrientation(LinearLayout.HORIZONTAL);
+            fenixExpressiveRow.setGravity(Gravity.CENTER_VERTICAL);
+            fenixExpressiveRow.setClipChildren(false);
+            fenixExpressiveRow.setClipToPadding(false);
+
+            fenixExpressiveRow.addView(tabsView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, MainTabsUiHelper.getFenixPillHeightDp()));
+
+            fenixExpressiveFab = new FrameLayout(context);
+            fenixExpressiveFab.setElevation(dp(6));
+            ScaleStateListAnimator.apply(fenixExpressiveFab, 0.04f, 1.5f);
+
+            fenixExpressiveFabIcon = new ImageView(context);
+            fenixExpressiveFabIcon.setImageResource(R.drawable.filled_fab_compose_32);
+            fenixExpressiveFabIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            fenixExpressiveFab.addView(fenixExpressiveFabIcon, LayoutHelper.createFrame(24, 24, Gravity.CENTER));
+            fenixExpressiveFab.setOnClickListener(v -> {
+                Bundle args = new Bundle();
+                args.putBoolean("destroyAfterSelect", true);
+                presentFragment(new ContactsActivity(args));
+            });
+
+            updateFenixToolbarColors();
+            fenixExpressiveRow.addView(fenixExpressiveFab, LayoutHelper.createLinear(54, 54, Gravity.CENTER_VERTICAL, 8, 0, 0, 0));
+            tabsViewWrapper.addView(fenixExpressiveRow, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        } else {
+            tabsView.setBackground(tabsViewBackground);
+            tabsViewWrapper.addView(tabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, MainTabsUiHelper.getTabsViewHeightDp(), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        }
         tabsViewWrapper.setClipToPadding(false);
+        tabsViewWrapper.setClipChildren(false);
         contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
 
         updateLayoutWrapper = new UpdateLayoutWrapper(context);
@@ -1009,6 +1044,92 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             GlassTabView tab = tabs[a];
             tab.setSelected(indexToPosition(a) == position, animated);
         }
+        if (tabsView != null && MainTabsUiHelper.isFenixExpressiveToolbar() && fenixSelectedTabPosition != position) {
+            fenixSelectedTabPosition = position;
+            tabsView.onFenixSelectionChanged(animated);
+        }
+        updateExpressiveFabVisibility(position == getPositionChats(), animated);
+    }
+
+    private void updateFenixToolbarColors() {
+        if (!MainTabsUiHelper.isFenixExpressiveToolbar() || tabsView == null) {
+            return;
+        }
+        final boolean dark = Theme.isCurrentThemeDark();
+        final int bg = ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider), 255);
+        final int onBg = ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourceProvider), 255);
+        final int accent = ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_featuredStickers_addButton, resourceProvider), 255);
+        final int fabBase = ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_chats_actionBackground, resourceProvider), 255);
+        final boolean isCompact = MainTabsUiHelper.isFenixCompactToolbar();
+        final android.graphics.drawable.GradientDrawable pillBg = new android.graphics.drawable.GradientDrawable();
+        if (isCompact) {
+            final int baseSurface = dark ? ColorUtils.blendARGB(bg, onBg, 0.08f) : bg;
+            final int tonal = ColorUtils.blendARGB(baseSurface, accent, 0.12f);
+            pillBg.setColor(tonal);
+            pillBg.setStroke(1, Theme.multAlpha(onBg, dark ? 0.10f : 0.08f));
+            pillBg.setCornerRadius(dp(30));
+
+            if (fenixExpressiveFab != null && fenixExpressiveFabIcon != null) {
+                int fabColor = fabBase;
+                if (ColorUtils.calculateContrast(fabColor, tonal) < 1.35) {
+                    fabColor = ColorUtils.blendARGB(fabBase, onBg, 0.22f);
+                }
+                final int fabRadius = dp(16);
+                final int rippleColor = Theme.multAlpha(ColorUtils.calculateLuminance(fabColor) > 0.45 ? 0xFF000000 : 0xFFFFFFFF, 0.2f);
+                fenixExpressiveFab.setBackground(
+                        Theme.createSimpleSelectorRoundRectDrawable(fabRadius, fabColor, rippleColor)
+                );
+                final int iconColor = ColorUtils.calculateLuminance(fabColor) > 0.45 ? 0xFF1A1A1D : 0xFFFFFFFF;
+                fenixExpressiveFabIcon.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
+            }
+        } else {
+            final int baseSurface = dark ? ColorUtils.blendARGB(bg, onBg, 0.06f) : bg;
+            final int barColor = ColorUtils.blendARGB(baseSurface, accent, 0.06f);
+            pillBg.setColor(barColor);
+            pillBg.setStroke(1, Theme.multAlpha(onBg, dark ? 0.10f : 0.08f));
+            pillBg.setCornerRadius(dp(27));
+
+            if (fenixExpressiveFab != null && fenixExpressiveFabIcon != null) {
+                final int fabColor = fabBase;
+                final int fabRadius = dp(27);
+                final int rippleColor = Theme.multAlpha(ColorUtils.calculateLuminance(fabColor) > 0.45 ? 0xFF000000 : 0xFFFFFFFF, 0.2f);
+                fenixExpressiveFab.setBackground(
+                        Theme.createSimpleSelectorRoundRectDrawable(fabRadius, fabColor, rippleColor)
+                );
+                final int iconColor = ColorUtils.calculateLuminance(fabColor) > 0.45 ? 0xFF1A1A1D : 0xFFFFFFFF;
+                fenixExpressiveFabIcon.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
+            }
+        }
+        tabsView.setBackground(pillBg);
+        tabsView.setElevation(dp(6));
+    }
+
+    private void updateExpressiveFabVisibility(boolean show, boolean animated) {
+        if (fenixExpressiveFab == null || fenixExpressiveRow == null) return;
+        fenixExpressiveFab.setClickable(show);
+        fenixExpressiveFab.setEnabled(show);
+        final float targetShiftX = show ? 0f : dp(31);
+        fenixExpressiveFab.animate().cancel();
+        fenixExpressiveRow.animate().cancel();
+        if (animated) {
+            fenixExpressiveFab.animate()
+                    .alpha(show ? 1f : 0f)
+                    .scaleX(show ? 1f : 0.55f)
+                    .scaleY(show ? 1f : 0.55f)
+                    .setDuration(260)
+                    .setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT)
+                    .start();
+            fenixExpressiveRow.animate()
+                    .translationX(targetShiftX)
+                    .setDuration(260)
+                    .setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT)
+                    .start();
+        } else {
+            fenixExpressiveFab.setAlpha(show ? 1f : 0f);
+            fenixExpressiveFab.setScaleX(show ? 1f : 0.55f);
+            fenixExpressiveFab.setScaleY(show ? 1f : 0.55f);
+            fenixExpressiveRow.setTranslationX(targetShiftX);
+        }
     }
 
     public void setGestureSelectedOverride(float animatedPosition, boolean allow) {
@@ -1390,6 +1511,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             tabsView.setEnabled(false);
             tabsView.setAlpha(0f);
             tabsView.setVisibility(View.GONE);
+            if (fenixExpressiveRow != null) {
+                fenixExpressiveRow.setVisibility(View.GONE);
+            }
             return;
         }
 
@@ -1402,11 +1526,16 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final float scale = lerp(0.85f, 1f, factor);
 
         tabsViewWrapper.setTranslationY(lerp(hiddenY, normalY, factor));
-        MainTabsUiHelper.applyTabsVisibilityScale(tabsViewWrapper, tabsView, scale);
+        final View targetForScale = fenixExpressiveRow != null ? fenixExpressiveRow : tabsView;
+        MainTabsUiHelper.applyTabsVisibilityScale(tabsViewWrapper, targetForScale, scale);
         tabsView.setClickable(factor > 0.5f);
         tabsView.setEnabled(factor > 0.5f);
         tabsView.setAlpha(animatorTabsVisible.getAlphaValue());
         tabsView.setVisibility(factor > 0 ? View.VISIBLE : View.GONE);
+        if (fenixExpressiveRow != null) {
+            fenixExpressiveRow.setAlpha(animatorTabsVisible.getAlphaValue());
+            fenixExpressiveRow.setVisibility(factor > 0 ? View.VISIBLE : View.GONE);
+        }
     }
 
     private void checkUi_contactsOrFeedTabVisible(boolean animated) {
@@ -1632,6 +1761,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (tabsViewBackground != null) {
             tabsViewBackground.updateColors();
         }
+        updateFenixToolbarColors();
         blur3_invalidateBlur();
         if (fadeView != null) {
             fadeView.invalidate();

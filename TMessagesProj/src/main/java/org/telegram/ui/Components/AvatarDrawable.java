@@ -29,6 +29,8 @@ import android.text.TextUtils;
 import androidx.core.graphics.ColorUtils;
 
 import com.exteragram.messenger.ExteraConfig;
+import com.exteragram.messenger.fenix.FenixAvatarShapes;
+import com.exteragram.messenger.fenix.FenixMonochromeManager;
 import com.exteragram.messenger.utils.folders.FolderUiHelper;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -66,6 +68,12 @@ public class AvatarDrawable extends Drawable {
     private float scaleSize = 1f;
     private StringBuilder stringBuilder = new StringBuilder(5);
     private int roundRadius = -1;
+    private boolean isProfileAvatar;
+    private final android.graphics.Path fenixShapePath = new android.graphics.Path();
+
+    public void setIsProfileAvatar(boolean value) {
+        isProfileAvatar = value;
+    }
 
     private int gradientTop, gradientBottom;
     private int gradientColor1, gradientColor2;
@@ -200,6 +208,9 @@ public class AvatarDrawable extends Drawable {
     }
 
     public static int getProfileColorForId(long id, Theme.ResourcesProvider resourcesProvider) {
+        if (FenixMonochromeManager.shouldRecolorProfileBackground()) {
+            return FenixMonochromeManager.getProfileBgColor1(resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark());
+        }
         return Theme.getColor(Theme.keys_avatar_background[getColorIndex(id)], resourcesProvider);
     }
 
@@ -654,7 +665,10 @@ public class AvatarDrawable extends Drawable {
                 canvas.rotate(-45, size / 2.0f, size / 2.0f);
             }
             AndroidUtilities.rectTmp.set(0, 0, size, size);
-            if (roundRadius == 0) {
+            if (FenixAvatarShapes.isEnabledFor(isProfileAvatar) && roundRadius != 0) {
+                FenixAvatarShapes.fillPath(AndroidUtilities.rectTmp, fenixShapePath);
+                canvas.drawPath(fenixShapePath, backgroundPaint);
+            } else if (roundRadius == 0) {
                 canvas.drawRect(AndroidUtilities.rectTmp, backgroundPaint);
             } else if (roundRadius > 0) {
                 canvas.drawRoundRect(AndroidUtilities.rectTmp, roundRadius, roundRadius, backgroundPaint);

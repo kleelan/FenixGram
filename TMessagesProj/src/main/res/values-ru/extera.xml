@@ -1414,4 +1414,87 @@
     <string name="MaximumReactionsGroupValue_many">%d реакций на сообщение</string>
     <string name="MaximumReactionsGroupValue_other">%d реакций на сообщение</string>
     <string name="MaximumReactionsGroupInfo">Ограничьте количество разных реакций, которые можно поставить на сообщение, включая уже отправленные.</string>
+
+    <!-- FenixGram -->
+    <string name="fenixAppName" translatable="false">FenixGram</string>
+    <string name="FenixPreferences">Настройки FenixGram</string>
+    <string name="FenixMusic">Музыка</string>
+    <string name="FenixFeatureInAlphaTitle">Функция в альфа-версии</string>
+    <string name="FenixFeatureInAlphaInfo">Этот раздел находится в альфа-тестировании и пока недоступен.</string>
+    <string name="FenixCommunity">Сообщество FenixGram</string>
+    <string name="FenixCommunitySubtitle">Обновления и обсуждения FenixGram</string>
+
+    <!-- Конфиденциальность FenixGram -->
+    <string name="FenixPrivacy">Конфиденциальность</string>
+    <string name="FenixHidePhoneNumberInProfiles">Скрывать номер телефона в профилях</string>
+    <string name="FenixBlurGalleryPhotos">Размывать фото в галерее</string>
+    <string name="FenixBlurGalleryPhotosInfo">Удерживайте фото, чтобы временно показать его.</string>
+    <string name="FenixExceptions">Исключения</string>
+    <string name="FenixTapToChoose">Нажмите, чтобы выбрать</string>
+
+    <!-- Очистка FenixGram -->
+    <string name="FenixCleaning">Очистка</string>
+    <string name="FenixShowContactCleanupButton">Кнопка очистки контактов</string>
+    <string name="FenixShowDeleteMyMessagesButton">Кнопка удаления моих сообщений</string>
+    <string name="FenixShowReadAllButton">Кнопка «Прочитать всё» в боковом меню</string>
+    <string name="FenixContactCleanupTitle">Очистка контактов</string>
+    <string name="FenixContactCleanupAll">Все контакты</string>
+    <string name="FenixContactCleanupNonMutual">Все невзаимные контакты</string>
+    <string name="FenixContactCleanupManual">Выбрать контакты вручную</string>
+    <string name="FenixContactCleanupCount_one">%1$d контакт</string>
+    <string name="FenixContactCleanupCount_few">%1$d контакта</string>
+    <string name="FenixContactCleanupCount_many">%1$d контактов</string>
+    <string name="FenixContactCleanupCount_other">%1$d контакта</string>
+    <string name="FenixContactCleanupConfirmTitle">Удалить контакты?</string>
+    <string name="FenixContactCleanupConfirmMessage">Вы уверены, что хотите удалить %1$d контактов из списка контактов Telegram?</string>
+    <string name="FenixNoContactsToClean">Подходящие контакты не найдены.</string>
+    <string name="FenixSelectContactsTitle">Выбор контактов</string>
+    <string name="FenixDeleteSelectedContacts">Удалить выбранные (%1$d)</string>
+    <string name="FenixMutualBadge">Взаимный контакт</string>
+    <string name="FenixNonMutualBadge">Невзаимный контакт</string>
+    <string name="FenixDeleteMyMessages">Удалить мои сообщения</string>
+    <string name="FenixDeleteMyMessagesConfirm">Вы уверены, что хотите удалить все ваши сообщения в этом чате? Это действие нельзя отменить.</string>
+    <string name="FenixDeletingMessages">Удаление ваших сообщений…</string>
+    <string name="FenixDeletedMessagesCount">Удалено %1$d ваших сообщений.</string>
+    <string name="FenixNoOwnMessagesFound">Ваших сообщений в этом чате не найдено.</string>
+    <string name="FenixReadAll">Прочитать всё</string>
+    <string name="FenixAllChatsRead">Все чаты отмечены как прочитанные.</string>
+
+    <!-- MD3 Expressive и общие настройки FenixGram -->
+    <string name="FenixMd3Expressive">MD3 Expressive</string>
+    <string name="FenixMd3ExpressiveBottomToolbar">Нижняя панель MD3 Expressive</string>
+    <string name="FenixMd3CompactToolbar">Компактная панель MD3</string>
+    <string name="FenixMd3ChipFolders">Папки-чипы MD3</string>
+    <string name="FenixMd3AvatarShapes">Формы аватаров</string>
+    <string name="FenixMd3AvatarShapesProfileOnly">Форма только в профиле</string>
+    <string name="FenixMonochromeUi">Монохромный интерфейс</string>
+    <string name="FenixMonochromeLinks">Ссылки</string>
+    <string name="FenixMonochromeButtons">Кнопки</string>
+    <string name="FenixMonochromeSecondaryText">Вторичный текст и подписи</string>
+    <string name="FenixMonochromeProfileBackground">Фоны профилей</string>
+    <string name="FenixMonochromeProfileAccent">Акцентные цвета профилей</string>
+    <string name="FenixMonochromeStoryRings">Кольца и обводки историй</string>
+    <string name="FenixMonochromeOtherAccents">Другие акценты интерфейса</string>
+    <string name="FenixMonochromeCustomColor">Свой цвет</string>
+    <string name="FenixMonochromePickColor">Выбрать цвет</string>
+    <string name="FenixRestoreExteraNames">Вернуть ExteraGram названия</string>
+    <string name="FenixChipSampleCreated">Созданные</string>
+    <string name="FenixChipSampleBots">Боты</string>
+    <string name="FenixChipSampleHuman">Люди</string>
+
+    <!-- Иконки приложения FenixGram -->
+    <string name="AppIconFenixMain">Основная</string>
+    <string name="AppIconFenixMainInfo" translatable="false">Фирменная иконка FenixGram</string>
+    <string name="AppIconFenixWhite">Белая</string>
+    <string name="AppIconFenixBlack">Чёрная</string>
+    <string name="AppIconFenixKleelan" translatable="false">KleeLan Like</string>
+    <string name="AppIconFenixSnowy">Снежная</string>
+    <string name="AppIconExtera" translatable="false">exteraGram</string>
+    <string name="AppIconTelegram" translatable="false">Telegram</string>
+    <string name="AppIconTelegramClassic">Классическая</string>
+    <string name="AppIconTelegramVintage">Винтаж</string>
+    <string name="AppIconTelegramAqua">Аква</string>
+    <string name="AppIconTelegramPremium">Premium</string>
+    <string name="AppIconTelegramTurbo">Турбо</string>
+    <string name="AppIconTelegramNox">Ночь</string>
 </resources>

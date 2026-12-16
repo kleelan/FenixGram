@@ -134,6 +134,9 @@ import androidx.viewpager.widget.PagerAdapter;
 import androidx.viewpager.widget.ViewPager;
 
 import com.exteragram.messenger.ExteraConfig;
+import com.exteragram.messenger.fenix.FenixAvatarShapes;
+import com.exteragram.messenger.fenix.FenixConfig;
+import com.exteragram.messenger.preferences.fenix.FenixMainPreferencesActivity;
 import com.exteragram.messenger.player.PlayerLauncher;
 import com.exteragram.messenger.config.BottomNavigationBar;
 import com.exteragram.messenger.debug.DebugConfig;
@@ -714,6 +717,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int settingsSectionRow;
     private int settingsSectionRow2;
     private int exteraRow;
+    private int fenixRow;
     private int notificationRow;
     private int languageRow;
     private int privacyRow;
@@ -1024,7 +1028,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         public AvatarImageView(Context context) {
             super(context);
             setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            imageReceiver.setIsAvatar(true);
+            imageReceiver.setIsProfileAvatar(true);
             foregroundImageReceiver = new ImageReceiver(this);
+            foregroundImageReceiver.setIsAvatar(true);
+            foregroundImageReceiver.setIsProfileAvatar(true);
             placeholderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             placeholderPaint.setColor(Color.BLACK);
         }
@@ -1167,7 +1175,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (r > 0) {
                 clipPath.rewind();
                 AndroidUtilities.rectTmp.set(inset, inset, thisWidth - inset, thisHeight - inset);
-                clipPath.addRoundRect(AndroidUtilities.rectTmp, r, r, Path.Direction.CW);
+                if (FenixAvatarShapes.isEnabledFor(true) && Math.abs(thisWidth - thisHeight) <= dp(4) && progressToExpand < 0.05f) {
+                    FenixAvatarShapes.fillPath(AndroidUtilities.rectTmp, clipPath);
+                } else {
+                    clipPath.addRoundRect(AndroidUtilities.rectTmp, r, r, Path.Direction.CW);
+                }
                 canvas.clipPath(clipPath);
             }
 
@@ -2608,6 +2620,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public boolean isActionBarCrossfadeEnabled() {
         return !isPulledDown;
+    }
+
+    private View findPhoneRowView() {
+        if (listView == null || phoneRow < 0) return null;
+        RecyclerView.ViewHolder holder = listView.findViewHolderForAdapterPosition(phoneRow);
+        return holder != null ? holder.itemView : null;
     }
 
     @Override
@@ -4367,6 +4385,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         avatarDrawable = new AvatarDrawable();
         avatarDrawable.setScaleSize(100f / 42f);
         avatarDrawable.setProfile(true);
+        avatarDrawable.setIsProfileAvatar(true);
 
         fragmentView.setWillNotDraw(false);
         contentView = ((NestedFrameLayout) fragmentView);
@@ -4821,6 +4840,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 presentFragment(fragment);
             } else if (position == exteraRow) {
                 presentFragment(new MainPreferencesActivity());
+            } else if (position == fenixRow) {
+                presentFragment(new FenixMainPreferencesActivity());
             } else if (position == notificationRow) {
                 presentFragment(new NotificationsSettingsActivity());
             } else if (position == privacyRow) {
@@ -8050,7 +8071,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             final TLRPC.User user = getMessagesController().getUser(userId);
             if (user == null || user.phone == null || user.phone.length() == 0 || getParentActivity() == null ||
-                    (ExteraConfig.getHidePhoneNumber() && user.id == UserConfig.getInstance(currentAccount).getClientUserId())) {
+                    (ExteraConfig.getHidePhoneNumber() && user.id == UserConfig.getInstance(currentAccount).getClientUserId()) ||
+                    FenixConfig.shouldHidePhoneNumber(user.id)) {
                 return false;
             }
 
@@ -11541,6 +11563,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
                 settingsSectionRow2 = rowCount++;
                 exteraRow = rowCount++;
+                fenixRow = rowCount++;
                 chatRow = rowCount++;
                 privacyRow = rowCount++;
                 notificationRow = rowCount++;
@@ -11608,7 +11631,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
                 infoStartRow = rowCount;
-                if ((!isBot && (hasPhone || !hasInfo)) && (user.id != UserConfig.getInstance(currentAccount).getClientUserId() || !ExteraConfig.getHidePhoneNumber())) {
+                if ((!isBot && (hasPhone || !hasInfo)) && (user.id != UserConfig.getInstance(currentAccount).getClientUserId() || !ExteraConfig.getHidePhoneNumber()) && !FenixConfig.shouldHidePhoneNumber(user.id)) {
                     phoneRow = rowCount++;
                 }
                 if (userInfo != null && !TextUtils.isEmpty(userInfo.about)) {
@@ -14451,10 +14474,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         String text;
                         TLRPC.User user = getMessagesController().getUser(userId);
                         String phoneNumber;
-                        if (user != null && !TextUtils.isEmpty(vcardPhone)) {
+                        boolean fenixHidden = user != null && FenixConfig.shouldHidePhoneNumber(user.id);
+                        if (user != null && !TextUtils.isEmpty(vcardPhone) && !fenixHidden) {
                             text = PhoneFormat.getInstance().format("+" + vcardPhone);
                             phoneNumber = vcardPhone;
-                        } else if (user != null && !TextUtils.isEmpty(user.phone) && !(ExteraConfig.getHidePhoneNumber() && user.id == UserConfig.getInstance(currentAccount).getClientUserId())) {
+                        } else if (user != null && !TextUtils.isEmpty(user.phone) && !(ExteraConfig.getHidePhoneNumber() && user.id == UserConfig.getInstance(currentAccount).getClientUserId()) && !fenixHidden) {
                             text = PhoneFormat.getInstance().format("+" + user.phone);
                             phoneNumber = user.phone;
                         } else {
@@ -14570,7 +14594,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     } else if (position == numberRow) {
                         TLRPC.User user = UserConfig.getInstance(currentAccount).getCurrentUser();
                         String value;
-                        if (ExteraConfig.getHidePhoneNumber()) {
+                        if (ExteraConfig.getHidePhoneNumber() || (user != null && FenixConfig.shouldHidePhoneNumber(user.id))) {
                             value = LocaleController.getString(R.string.MobileHidden);
                         } else if (user != null && user.phone != null && user.phone.length() != 0) {
                             value = PhoneFormat.getInstance().format("+" + user.phone);
@@ -14838,6 +14862,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             textCell.setImageLeft(23);
                     } else if (position == exteraRow) {
                         textCell.setTextAndIcon(LocaleController.getString(R.string.Preferences), R.drawable.extera_outline, true);
+                    } else if (position == fenixRow) {
+                        textCell.setTextAndIcon(LocaleController.getString(R.string.FenixPreferences), R.drawable.ic_fenix_settings, true);
                     } else if (position == notificationRow) {
                         textCell.setTextAndIcon(LocaleController.getString(R.string.NotificationsAndSounds), R.drawable.msg2_notifications, true);
                     } else if (position == privacyRow) {

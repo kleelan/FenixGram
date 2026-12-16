@@ -11,14 +11,16 @@
 //! still live in C++. Keeping the VM plumbing in C avoids fragile raw-JVMTI
 //! FFI and keeps this crate focused on the crypto/FS leaves.
 
-use jni::objects::{JByteArray, JByteBuffer, JClass, JObject, JObjectArray, JString};
-use jni::sys::{jboolean, jbyte, jint, jlong, jobjectArray, jstring};
+use jni::objects::{
+    JByteArray, JByteBuffer, JClass, JFloatArray, JIntArray, JObject, JObjectArray, JString,
+};
+use jni::sys::{jboolean, jbyte, jfloat, jint, jlong, jobjectArray, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 
 use std::path::Path;
 use std::ptr;
 
-use crate::{aes_modes, crypto, fs_scan, plugin_hash, plugin_meta};
+use crate::{aes_modes, crypto, fs_scan, md3_expressive, plugin_hash, plugin_meta};
 
 #[inline]
 fn throw(env: &mut JNIEnv, msg: &str) {
@@ -405,6 +407,180 @@ pub extern "system" fn Java_org_telegram_messenger_Utilities_clearDir<'local>(
         }
     };
     fs_scan::clear_dir(&s, doc_type, time, subdirs != 0);
+}
+
+// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// FenixGram MD3 Expressive & Screenshot Privacy helpers
+// ---------------------------------------------------------------------------
+
+#[no_mangle]
+pub extern "system" fn Java_com_exteragram_messenger_fenix_FenixNativeBridge_nativeStepSpring<
+    'local,
+>(
+    env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    state_in_out: JFloatArray<'local>,
+    target: jfloat,
+    stiffness: jfloat,
+    damping_ratio: jfloat,
+    dt: jfloat,
+) -> jboolean {
+    let mut state = [0.0f32; 2];
+    if env
+        .get_float_array_region(&state_in_out, 0, &mut state)
+        .is_err()
+    {
+        return JNI_TRUE;
+    }
+    let (next_val, next_vel, settled) =
+        md3_expressive::step_spring(state[0], target, state[1], stiffness, damping_ratio, dt);
+    state[0] = next_val;
+    state[1] = next_vel;
+    let _ = env.set_float_array_region(&state_in_out, 0, &state);
+    if settled {
+        JNI_TRUE
+    } else {
+        JNI_FALSE
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_exteragram_messenger_fenix_FenixNativeBridge_nativeComputeToolbarLayout<
+    'local,
+>(
+    env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    tab_count: jint,
+    active_progress: jfloat,
+    expanded_width: jfloat,
+    collapsed_width: jfloat,
+    gap: jfloat,
+    compact: jboolean,
+    out: JFloatArray<'local>,
+) -> jboolean {
+    if tab_count <= 0 {
+        return JNI_FALSE;
+    }
+    let count = tab_count as usize;
+    let required = count * 4 + 3;
+    let len = match env.get_array_length(&out) {
+        Ok(l) if l as usize >= required => l as usize,
+        _ => return JNI_FALSE,
+    };
+    let mut buf = vec![0.0f32; len];
+    let ok = md3_expressive::compute_toolbar_layout(
+        count,
+        active_progress,
+        expanded_width,
+        collapsed_width,
+        gap,
+        compact != 0,
+        &mut buf,
+    );
+    if !ok {
+        return JNI_FALSE;
+    }
+    if env
+        .set_float_array_region(&out, 0, &buf[..required])
+        .is_err()
+    {
+        return JNI_FALSE;
+    }
+    JNI_TRUE
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_exteragram_messenger_fenix_FenixNativeBridge_nativeComputeChipIndicator<
+    'local,
+>(
+    env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    tab_xs: JFloatArray<'local>,
+    tab_widths: JFloatArray<'local>,
+    from_idx: jint,
+    to_idx: jint,
+    progress: jfloat,
+    pad_x: jfloat,
+    out: JFloatArray<'local>,
+) -> jboolean {
+    if from_idx < 0 || to_idx < 0 {
+        return JNI_FALSE;
+    }
+    let len_x = match env.get_array_length(&tab_xs) {
+        Ok(l) if l > 0 => l as usize,
+        _ => return JNI_FALSE,
+    };
+    let len_w = match env.get_array_length(&tab_widths) {
+        Ok(l) if l > 0 => l as usize,
+        _ => return JNI_FALSE,
+    };
+    let len = len_x.min(len_w);
+    let mut xs = vec![0.0f32; len];
+    let mut ws = vec![0.0f32; len];
+    if env.get_float_array_region(&tab_xs, 0, &mut xs).is_err()
+        || env.get_float_array_region(&tab_widths, 0, &mut ws).is_err()
+    {
+        return JNI_FALSE;
+    }
+    match md3_expressive::compute_chip_indicator(
+        &xs,
+        &ws,
+        from_idx as usize,
+        to_idx as usize,
+        progress,
+        pad_x,
+    ) {
+        Some((x, w)) => {
+            let pair = [x, w];
+            if env.set_float_array_region(&out, 0, &pair).is_err() {
+                JNI_FALSE
+            } else {
+                JNI_TRUE
+            }
+        }
+        None => JNI_FALSE,
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_exteragram_messenger_fenix_FenixNativeBridge_nativeBlurArgbRegion<
+    'local,
+>(
+    env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    pixels: JIntArray<'local>,
+    width: jint,
+    height: jint,
+    rx: jint,
+    ry: jint,
+    rw: jint,
+    rh: jint,
+    radius: jint,
+) {
+    if width <= 0 || height <= 0 || rw <= 0 || rh <= 0 || radius <= 0 {
+        return;
+    }
+    let total = (width as usize).saturating_mul(height as usize);
+    let len = match env.get_array_length(&pixels) {
+        Ok(l) if (l as usize) >= total => l as usize,
+        _ => return,
+    };
+    let mut buf = vec![0i32; len];
+    if env.get_int_array_region(&pixels, 0, &mut buf).is_err() {
+        return;
+    }
+    md3_expressive::blur_argb_region(
+        &mut buf,
+        width as usize,
+        height as usize,
+        rx.max(0) as usize,
+        ry.max(0) as usize,
+        rw.max(0) as usize,
+        rh.max(0) as usize,
+        radius.max(1) as usize,
+    );
+    let _ = env.set_int_array_region(&pixels, 0, &buf);
 }
 
 // ---------------------------------------------------------------------------

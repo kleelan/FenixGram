@@ -73,7 +73,8 @@ public class PrivacyUsersActivity extends BaseFragment implements NotificationCe
     public int rulesType;
 
     private PrivacyActivityDelegate delegate;
-    
+    private String customTitle;
+
     private int currentType;
     
     public static final int TYPE_PRIVACY = 0;
@@ -92,6 +93,11 @@ public class PrivacyUsersActivity extends BaseFragment implements NotificationCe
 
     public PrivacyUsersActivity loadBlocked() {
         getMessagesController().getBlockedPeers(true);
+        return this;
+    }
+
+    public PrivacyUsersActivity setCustomTitle(String title) {
+        this.customTitle = title;
         return this;
     }
 
@@ -132,7 +138,9 @@ public class PrivacyUsersActivity extends BaseFragment implements NotificationCe
     public View createView(Context context) {
         setHasOwnBackground(true);
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
-        if (currentType == TYPE_BLOCKED) {
+        if (customTitle != null) {
+            simpleActionBar.setTitle(customTitle);
+        } else if (currentType == TYPE_BLOCKED) {
             simpleActionBar.setTitle(LocaleController.getString(R.string.BlockedUsers));
         } else if (currentType == TYPE_FILTER) {
             if (isAlwaysShare) {
@@ -221,6 +229,9 @@ public class PrivacyUsersActivity extends BaseFragment implements NotificationCe
                         args.putBoolean("allowMiniapps", true);
                     }
                     GroupCreateActivity fragment = new GroupCreateActivity(args);
+                    if (customTitle != null) {
+                        fragment.setTitle(customTitle);
+                    }
                     fragment.setDelegate((premium, miniapps, ids) -> {
                         for (Long id1 : ids) {
                             if (uidArray.contains(id1)) {

@@ -5,10 +5,62 @@
       "id": "default",
       "resource": "ic_launcher",
       "component": "DefaultIcon",
-      "titleRes": "AppIconDefault",
+      "titleRes": "AppIconFenixMain",
+      "descriptionRes": "AppIconFenixMainInfo",
+      "background": "@color/ic_fenix_blue_background",
+      "foreground": "@drawable/ic_fenix_main_foreground",
+      "monochrome": "@drawable/ic_fenix_monochrome",
+      "round": true,
+      "author": "FenixGram"
+    },
+    {
+      "id": "fenix_white",
+      "resource": "ic_launcher_fenix_white",
+      "component": "FenixWhiteIcon",
+      "titleRes": "AppIconFenixWhite",
+      "background": "@color/white",
+      "foreground": "@drawable/ic_fenix_white_foreground",
+      "monochrome": "@drawable/ic_fenix_monochrome",
+      "author": "FenixGram"
+    },
+    {
+      "id": "fenix_black",
+      "resource": "ic_launcher_fenix_black",
+      "component": "FenixBlackIcon",
+      "titleRes": "AppIconFenixBlack",
+      "background": "@color/ic_fenix_black_background",
+      "foreground": "@drawable/ic_fenix_main_foreground",
+      "monochrome": "@drawable/ic_fenix_monochrome",
+      "author": "FenixGram"
+    },
+    {
+      "id": "fenix_kleelan",
+      "resource": "ic_launcher_fenix_kleelan",
+      "component": "FenixKleelanIcon",
+      "titleRes": "AppIconFenixKleelan",
+      "background": "@color/ic_fenix_black_background",
+      "foreground": "@drawable/ic_fenix_kleelan_foreground",
+      "monochrome": "@drawable/ic_fenix_monochrome",
+      "author": "kleelan"
+    },
+    {
+      "id": "fenix_snowy",
+      "resource": "ic_launcher_fenix_snowy",
+      "component": "FenixSnowyIcon",
+      "titleRes": "AppIconFenixSnowy",
+      "background": "@drawable/ic_fenix_snowy_background",
+      "foreground": "@drawable/ic_fenix_main_foreground",
+      "monochrome": "@drawable/ic_fenix_monochrome",
+      "author": "FenixGram"
+    },
+    {
+      "id": "exteragram",
+      "resource": "ic_launcher_exteragram",
+      "component": "ExteraDefaultIcon",
+      "titleRes": "AppIconExtera",
       "descriptionRes": "AppIconDefaultInfo",
       "background": "@color/ic_background",
-      "round": true,
+      "foreground": "@mipmap/ic_launcher_exteragram_foreground",
       "author": "exteraGram"
     },
     {
@@ -21,7 +73,7 @@
       "id": "winter",
       "titleRes": "AppIconWinter",
       "descriptionRes": "AppIconWinterInfo",
-      "foreground": "@mipmap/ic_launcher_foreground",
+      "foreground": "@mipmap/ic_launcher_exteragram_foreground",
       "availability": "winter",
       "author": "exteraGram"
     },
@@ -199,6 +251,66 @@
       "title": "Google ’26",
       "background": "@color/white",
       "author": "Slucket"
+    },
+    {
+      "id": "tg_default",
+      "resource": "ic_launcher_tg_default",
+      "component": "TgDefaultIcon",
+      "titleRes": "AppIconTelegram",
+      "background": "@drawable/ic_tg_classic_background",
+      "foreground": "@drawable/ic_tg_plane_white",
+      "monochrome": "@drawable/ic_tg_monochrome",
+      "author": "Telegram"
+    },
+    {
+      "id": "tg_vintage",
+      "resource": "ic_launcher_tg_vintage",
+      "component": "TgVintageIcon",
+      "titleRes": "AppIconTelegramVintage",
+      "background": "@color/ic_tg_vintage_background",
+      "foreground": "@drawable/ic_tg_plane_vintage",
+      "monochrome": "@drawable/ic_tg_monochrome",
+      "author": "Telegram"
+    },
+    {
+      "id": "tg_aqua",
+      "resource": "ic_launcher_tg_aqua",
+      "component": "TgAquaIcon",
+      "titleRes": "AppIconTelegramAqua",
+      "background": "@drawable/ic_tg_aqua_background",
+      "foreground": "@drawable/ic_tg_plane_white",
+      "monochrome": "@drawable/ic_tg_monochrome",
+      "author": "Telegram"
+    },
+    {
+      "id": "tg_premium",
+      "resource": "ic_launcher_tg_premium",
+      "component": "TgPremiumIcon",
+      "titleRes": "AppIconTelegramPremium",
+      "background": "@drawable/ic_tg_premium_background",
+      "foreground": "@drawable/ic_tg_plane_white",
+      "monochrome": "@drawable/ic_tg_monochrome",
+      "author": "Telegram"
+    },
+    {
+      "id": "tg_turbo",
+      "resource": "ic_launcher_tg_turbo",
+      "component": "TgTurboIcon",
+      "titleRes": "AppIconTelegramTurbo",
+      "background": "@drawable/ic_tg_turbo_background",
+      "foreground": "@drawable/ic_tg_plane_white",
+      "monochrome": "@drawable/ic_tg_monochrome",
+      "author": "Telegram"
+    },
+    {
+      "id": "tg_nox",
+      "resource": "ic_launcher_tg_nox",
+      "component": "TgNoxIcon",
+      "titleRes": "AppIconTelegramNox",
+      "background": "@color/ic_tg_nox_background",
+      "foreground": "@drawable/ic_tg_plane_nox",
+      "monochrome": "@drawable/ic_tg_monochrome",
+      "author": "Telegram"
     }
   ]
 }
