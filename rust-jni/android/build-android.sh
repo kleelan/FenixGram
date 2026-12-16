@@ -43,6 +43,17 @@ for abi in $ABIS; do
     cargo ndk -t "$abi" build --release --lib
     mkdir -p "$out/$abi"
     cp "target/$triple/release/libtmessages.a" "$out/$abi/libtmessages.a"
+    ndk_root="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
+    objcopy_bin=""
+    if [ -n "$ndk_root" ]; then
+        objcopy_bin="$(find "$ndk_root/toolchains/llvm/prebuilt" -maxdepth 3 -name llvm-objcopy -type f 2>/dev/null | head -n 1 || true)"
+    fi
+    if [ -z "$objcopy_bin" ] && command -v llvm-objcopy >/dev/null 2>&1; then
+        objcopy_bin="$(command -v llvm-objcopy)"
+    fi
+    if [ -n "$objcopy_bin" ]; then
+        "$objcopy_bin" --redefine-sym rust_eh_personality=tmessages_rust_eh_personality "$out/$abi/libtmessages.a"
+    fi
 done
 
 echo "Done. Staged staticlibs in $out/<abi>/libtmessages.a"

@@ -270,7 +270,8 @@ public class TextDetailCell extends FrameLayout implements Theme.Colorable {
     }
 
     public String getText() {
-        return (String) textView.getText();
+        CharSequence text = textView.getText();
+        return text != null ? text.toString() : "";
     }
 
     @Override

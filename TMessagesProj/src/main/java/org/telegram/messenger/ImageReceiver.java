@@ -33,7 +33,7 @@ import android.view.View;
 
 import androidx.annotation.Keep;
 
-
+import com.exteragram.messenger.fenix.FenixAvatarShapes;
 
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
@@ -199,6 +199,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
         public int cacheType;
         public Object parentObject;
         public String ext;
+        public boolean isAvatarImage;
 
         private boolean isSet() {
             return imageLocation != null || thumbLocation != null || mediaLocation != null || thumb != null;
@@ -215,6 +216,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
             thumbLocation = null;
             mediaLocation = null;
             thumb = null;
+            isAvatarImage = false;
         }
     }
 
@@ -323,6 +325,10 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
     private boolean forceNotMedia;
     private boolean forceCrossfade;
     private boolean useRoundRadius = true;
+    private boolean isAvatarImage;
+    private boolean forceAvatarImage;
+    private boolean isProfileAvatar;
+    private boolean settingForUserOrChat;
     private final int[] roundRadius = new int[4];
     private int[] emptyRoundRadius;
     private boolean isRoundRect = true;
@@ -424,7 +430,37 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
         setForUserOrChat(object, avatarDrawable, parentObject, false, 0, false);
     }
 
+    public void setIsAvatar(boolean value) {
+        forceAvatarImage = value;
+    }
+
+    public boolean isAvatar() {
+        return forceAvatarImage || isAvatarImage;
+    }
+
+    public void setIsProfileAvatar(boolean value) {
+        isProfileAvatar = value;
+    }
+
+    public boolean isProfileAvatar() {
+        return isProfileAvatar;
+    }
+
+    private static boolean isAvatarImageLocation(ImageLocation loc) {
+        return loc != null && loc.photoPeer != null;
+    }
+
+    private boolean shouldUseFenixAvatarShape(int[] rr, float w, float h) {
+        return (forceAvatarImage || isAvatarImage)
+                && FenixAvatarShapes.isEnabledFor(isProfileAvatar)
+                && useRoundRadius && rr != null && rr[0] > 0
+                && w > 0f && h > 0f && Math.abs(w - h) <= Math.max(2f, w * 0.08f);
+    }
+
     public void setForUserOrChat(TLObject object, Drawable avatarDrawable, Object parentObject, boolean animationEnabled, int vectorType, boolean big) {
+        isAvatarImage = true;
+        settingForUserOrChat = true;
+        try {
         if (parentObject == null) {
             parentObject = object;
         }
@@ -510,7 +546,9 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                 }
             }
         }
-
+        } finally {
+            settingForUserOrChat = false;
+        }
     }
 
     public static File getAvatarLocalFile(int currentAccount, TLObject obj) {
@@ -570,6 +608,12 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
     }
 
     public void setImage(ImageLocation mediaLocation, String mediaFilter, ImageLocation imageLocation, String imageFilter, ImageLocation thumbLocation, String thumbFilter, Drawable thumb, long size, String ext, Object parentObject, int cacheType) {
+        if (!settingForUserOrChat && !ignoreImageSet) {
+            isAvatarImage = (thumb instanceof AvatarDrawable)
+                    || isAvatarImageLocation(imageLocation)
+                    || isAvatarImageLocation(thumbLocation)
+                    || isAvatarImageLocation(mediaLocation);
+        }
         if (allowLoadingOnAttachedOnly && !attachedToWindow) {
             if (setImageBackup == null) {
                 setImageBackup = new SetImageBackup();
@@ -585,6 +629,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
             setImageBackup.ext = ext;
             setImageBackup.cacheType = cacheType;
             setImageBackup.parentObject = parentObject;
+            setImageBackup.isAvatarImage = isAvatarImage;
             return;
         }
         if (ignoreImageSet) {
@@ -878,6 +923,9 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
     }
 
     public void setImageBitmap(Drawable bitmap) {
+        if (!settingForUserOrChat) {
+            isAvatarImage = bitmap instanceof AvatarDrawable;
+        }
         ImageLoader.getInstance().cancelLoadingForImageReceiver(this, true);
 
         if (crossfadeWithOldImage) {
@@ -1094,6 +1142,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
     }
 
     public void clearImage() {
+        isAvatarImage = false;
         for (int a = 0; a < 4; a++) {
             recycleBitmap(null, a);
         }
@@ -1120,6 +1169,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
             setImageBackup.ext = currentExt;
             setImageBackup.cacheType = currentCacheType;
             setImageBackup.parentObject = currentParentObject;
+            setImageBackup.isAvatarImage = isAvatarImage;
         }
         if (!ignoreNotifications) {
             if (observersGroup != null) {
@@ -1170,7 +1220,16 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                     temp.thumb = null;
                 }
             }
-            setImage(temp.mediaLocation, temp.mediaFilter, temp.imageLocation, temp.imageFilter, temp.thumbLocation, temp.thumbFilter, temp.thumb, temp.size, temp.ext, temp.parentObject, temp.cacheType);
+            boolean wasSettingForUserOrChat = settingForUserOrChat;
+            if (temp.isAvatarImage) {
+                isAvatarImage = true;
+                settingForUserOrChat = true;
+            }
+            try {
+                setImage(temp.mediaLocation, temp.mediaFilter, temp.imageLocation, temp.imageFilter, temp.thumbLocation, temp.thumbFilter, temp.thumb, temp.size, temp.ext, temp.parentObject, temp.cacheType);
+            } finally {
+                settingForUserOrChat = wasSettingForUserOrChat;
+            }
             temp.clear();
             setImageBackup = temp;
             RLottieDrawable lottieDrawable = getLottieAnimation();
@@ -1404,7 +1463,15 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                         roundPaint.setAlpha(alpha);
                         roundRect.set(drawRegion);
 
-                        if (isRoundRect && useRoundRadius) {
+                        if (shouldUseFenixAvatarShape(roundRadius, roundRect.width(), roundRect.height())) {
+                            Path shapePath = backgroundThreadDrawHolder != null
+                                    ? (backgroundThreadDrawHolder.roundPath == null ? backgroundThreadDrawHolder.roundPath = new Path() : backgroundThreadDrawHolder.roundPath)
+                                    : roundPath;
+                            FenixAvatarShapes.fillPath(roundRect, shapePath);
+                            if (canvas != null) {
+                                canvas.drawPath(shapePath, roundPaint);
+                            }
+                        } else if (isRoundRect && useRoundRadius) {
                             try {
                                 if (canvas != null) {
                                     if (roundRadius[0] == 0) {
@@ -1514,7 +1581,15 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
 
                         roundPaint.setAlpha(alpha);
 
-                        if (isRoundRect && useRoundRadius) {
+                        if (shouldUseFenixAvatarShape(roundRadius, roundRect.width(), roundRect.height())) {
+                            Path shapePath = backgroundThreadDrawHolder != null
+                                    ? (backgroundThreadDrawHolder.roundPath == null ? backgroundThreadDrawHolder.roundPath = new Path() : backgroundThreadDrawHolder.roundPath)
+                                    : roundPath;
+                            FenixAvatarShapes.fillPath(roundRect, shapePath);
+                            if (canvas != null) {
+                                canvas.drawPath(shapePath, roundPaint);
+                            }
+                        } else if (isRoundRect && useRoundRadius) {
                             try {
                                 if (canvas != null) {
                                     if (roundRadius[0] == 0) {
@@ -1587,6 +1662,15 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                     }
                 } else {
                     if (canvas != null) {
+                        boolean fenixClipped = shouldUseFenixAvatarShape(roundRadius, imageW, imageH);
+                        if (fenixClipped) {
+                            Path shapePath = backgroundThreadDrawHolder != null
+                                    ? (backgroundThreadDrawHolder.roundPath == null ? backgroundThreadDrawHolder.roundPath = new Path() : backgroundThreadDrawHolder.roundPath)
+                                    : roundPath;
+                            canvas.save();
+                            FenixAvatarShapes.fillPath(imageX, imageY, imageX + imageW, imageY + imageH, shapePath);
+                            canvas.clipPath(shapePath);
+                        }
                         if (Math.abs(scaleW - scaleH) > 0.00001f) {
                             canvas.save();
                             if (clip) {
@@ -1696,6 +1780,9 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                             }
                             canvas.restore();
                         }
+                        if (shouldUseFenixAvatarShape(roundRadius, imageW, imageH)) {
+                            canvas.restore();
+                        }
                     }
                 }
             }
@@ -1736,6 +1823,15 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                     drawable.setColorFilter(colorFilter);
                 }
                 try {
+                    boolean fenixClipped = !(drawable instanceof AvatarDrawable) && shouldUseFenixAvatarShape(roundRadius, imageW, imageH);
+                    if (fenixClipped) {
+                        Path shapePath = backgroundThreadDrawHolder != null
+                                ? (backgroundThreadDrawHolder.roundPath == null ? backgroundThreadDrawHolder.roundPath = new Path() : backgroundThreadDrawHolder.roundPath)
+                                : roundPath;
+                        canvas.save();
+                        FenixAvatarShapes.fillPath(imageX, imageY, imageX + imageW, imageY + imageH, shapePath);
+                        canvas.clipPath(shapePath);
+                    }
                     drawable.setAlpha(alpha);
                     if (backgroundThreadDrawHolder != null) {
                         if (svgDrawable != null) {
@@ -1749,6 +1845,9 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                         }
                     } else {
                         drawable.draw(canvas);
+                    }
+                    if (fenixClipped) {
+                        canvas.restore();
                     }
                 } catch (Exception e) {
                     FileLog.e(e);

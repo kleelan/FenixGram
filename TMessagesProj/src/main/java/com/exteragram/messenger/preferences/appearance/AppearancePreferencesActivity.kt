@@ -135,7 +135,7 @@ class AppearancePreferencesActivity : BasePreferencesActivity() {
 
     override fun initializeOptionStrings() {
         titles = arrayOf(
-            getString(R.string.exteraAppName),
+            LocaleUtils.getAppName(),
             getString(R.string.Username),
             getString(R.string.ActionBarTitleName),
             getString(R.string.FilterChats)

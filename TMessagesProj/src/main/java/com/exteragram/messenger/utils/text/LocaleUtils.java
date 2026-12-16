@@ -36,6 +36,7 @@ import androidx.annotation.DrawableRes;
 import androidx.core.content.ContextCompat;
 
 import com.exteragram.messenger.ExteraConfig;
+import com.exteragram.messenger.fenix.FenixConfig;
 import com.exteragram.messenger.utils.network.RemoteUtils;
 import com.exteragram.messenger.utils.ui.ColorRectSpan;
 
@@ -109,7 +110,7 @@ public class LocaleUtils {
         String title;
         int actionBarTitle = ExteraConfig.getTitleText();
         switch (actionBarTitle) {
-            case 0 -> title = LocaleController.getString(R.string.exteraAppName);
+            case 0 -> title = getAppName();
             case 3 -> title = LocaleController.getString(R.string.FilterChats);
             default -> {
                 TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
@@ -266,12 +267,23 @@ public class LocaleUtils {
         return new String(chars);
     }
 
-    public static String getAppName() {
+    public static String getFenixAppName() {
         try {
-            return ApplicationLoader.applicationContext.getString(R.string.exteraAppName);
+            return ApplicationLoader.applicationContext.getString(R.string.fenixAppName);
         } catch (Exception e) {
-            return "exteraGram";
+            return "FenixGram";
         }
+    }
+
+    public static String getAppName() {
+        if (FenixConfig.getRestoreExteraNames()) {
+            try {
+                return ApplicationLoader.applicationContext.getString(R.string.exteraAppName);
+            } catch (Exception e) {
+                return "exteraGram";
+            }
+        }
+        return getFenixAppName();
     }
 
     public static void parseMarkdownLinks(CharSequence[] message) {

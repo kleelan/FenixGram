@@ -40,6 +40,8 @@ import androidx.recyclerview.widget.LinearSmoothScroller;
 import androidx.recyclerview.widget.LinearSnapHelper;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.exteragram.messenger.fenix.FenixConfig;
+
 import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BirthdayController;
@@ -563,7 +565,7 @@ public class ProfileActivity2 extends BaseFragment implements
     }
 
     private void addPhoneRow(ArrayList<UItem> items) {
-        if (user == null) return;
+        if (user == null || FenixConfig.shouldHidePhoneNumber(user.id)) return;
 
         final String username = UserObject.getPublicUsername(user);
         final boolean hasInfo = userInfo != null && !TextUtils.isEmpty(userInfo.about) || user != null && !TextUtils.isEmpty(username);
@@ -972,6 +974,9 @@ public class ProfileActivity2 extends BaseFragment implements
         public AvatarImage(Context context, Theme.ResourcesProvider resourcesProvider) {
             super(context);
             this.resourcesProvider = resourcesProvider;
+            imageReceiver.setIsAvatar(true);
+            imageReceiver.setIsProfileAvatar(true);
+            avatarDrawable.setIsProfileAvatar(true);
         }
 
         @Override

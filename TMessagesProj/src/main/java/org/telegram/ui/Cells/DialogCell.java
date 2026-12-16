@@ -788,6 +788,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         addView(botVerificationView);
         botVerification = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(botVerificationView, dp(17));
         avatarImage.setAllowLoadingOnAttachedOnly(true);
+        avatarImage.setIsAvatar(true);
 
         messageAvatarSpan = new AvatarSpan(this, currentAccount, 18);
         messageAvatarSpan.needDrawShadow = false;

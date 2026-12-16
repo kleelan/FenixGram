@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_tg_nox_background" />
+    <foreground android:drawable="@drawable/ic_tg_plane_nox" />
+    <monochrome android:drawable="@drawable/ic_tg_monochrome" />
+</adaptive-icon>

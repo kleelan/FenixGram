@@ -15,8 +15,12 @@ pub mod aes_modes;
 pub mod crypto;
 pub mod fs_scan;
 pub mod jni_exports;
+pub mod md3_expressive;
 
 // Re-export the pure helpers for convenient host-side testing and use.
 pub use aes_modes::{cbc_decrypt, cbc_encrypt, ctr128, ctr_seek, ige_decrypt, ige_encrypt};
 pub use crypto::{hmac_sha512, pbkdf2_hmac_sha512, sha512};
 pub use fs_scan::{clear_dir, dir_size, last_usage_file_time};
+pub use md3_expressive::{
+    blur_argb_region, compute_chip_indicator, compute_toolbar_layout, step_spring,
+};

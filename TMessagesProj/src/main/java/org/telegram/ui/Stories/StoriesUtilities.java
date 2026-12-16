@@ -32,6 +32,7 @@ import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.exteragram.messenger.ExteraConfig;
+import com.exteragram.messenger.fenix.FenixMonochromeManager;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
@@ -886,7 +887,18 @@ public class StoriesUtilities {
         return storiesGradientTools[i].paint;
     }
 
+    private static int lastMonochromeVersion = -1;
+
+    private static void ensureMonochromeUpToDate() {
+        int currentVersion = FenixMonochromeManager.getVersion();
+        if (lastMonochromeVersion != currentVersion) {
+            lastMonochromeVersion = currentVersion;
+            updateColors();
+        }
+    }
+
     private static void checkStoriesGradientTools(boolean isDialogCell) {
+        ensureMonochromeUpToDate();
         int i = isDialogCell ? 1 : 0;
         if (storiesGradientTools[i] == null) {
             storiesGradientTools[i] = new GradientTools();
@@ -904,6 +916,7 @@ public class StoriesUtilities {
     }
 
     public static void updateColors() {
+        lastMonochromeVersion = FenixMonochromeManager.getVersion();
         if (closeFriendsGradientTools != null) {
             closeFriendsGradientTools.setColors(Theme.getColor(Theme.key_stories_circle_closeFriends1), Theme.getColor(Theme.key_stories_circle_closeFriends2));
         }
@@ -911,10 +924,10 @@ public class StoriesUtilities {
             liveGradientTools.setColors(Theme.getColor(Theme.key_stories_circle_live1), Theme.getColor(Theme.key_stories_circle_live2));
         }
         if (storiesGradientTools[0] != null) {
-            storiesGradientTools[0].setColors(Theme.getColor(Theme.key_stories_circle_dialog1), Theme.getColor(Theme.key_stories_circle_dialog2));
+            storiesGradientTools[0].setColors(Theme.getColor(Theme.key_stories_circle1), Theme.getColor(Theme.key_stories_circle2));
         }
         if (storiesGradientTools[1] != null) {
-            storiesGradientTools[1].setColors(Theme.getColor(Theme.key_stories_circle1), Theme.getColor(Theme.key_stories_circle2));
+            storiesGradientTools[1].setColors(Theme.getColor(Theme.key_stories_circle_dialog1), Theme.getColor(Theme.key_stories_circle_dialog2));
         }
         if (errorGradientTools != null) {
             int orange = Theme.getColor(Theme.key_color_orange);
@@ -925,6 +938,7 @@ public class StoriesUtilities {
     }
 
     public static Paint getCloseFriendsPaint(ImageReceiver avatarImage) {
+        ensureMonochromeUpToDate();
         if (closeFriendsGradientTools == null) {
             closeFriendsGradientTools = new GradientTools();
             closeFriendsGradientTools.isDiagonal = true;
@@ -939,6 +953,7 @@ public class StoriesUtilities {
     }
 
     public static Paint getLivePaint(ImageReceiver avatarImage) {
+        ensureMonochromeUpToDate();
         if (liveGradientTools == null) {
             liveGradientTools = new GradientTools();
             liveGradientTools.isDiagonal = true;

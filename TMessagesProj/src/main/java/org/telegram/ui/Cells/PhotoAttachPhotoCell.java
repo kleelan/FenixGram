@@ -50,6 +50,7 @@ import androidx.core.graphics.ColorUtils;
 import androidx.core.math.MathUtils;
 
 import com.exteragram.messenger.ExteraConfig;
+import com.exteragram.messenger.fenix.FenixConfig;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLoader;
@@ -118,6 +119,11 @@ public class PhotoAttachPhotoCell extends FrameLayout {
     private Float crossfadeDuration;
     private float imageViewCrossfadeProgress = 1f;
 
+    private boolean galleryBlurRevealed;
+    private float galleryBlurAlpha = 1f;
+    private ValueAnimator galleryBlurAnimator;
+    private Paint galleryBlurScrimPaint;
+
     public interface PhotoAttachPhotoCellDelegate {
         void onCheckClick(PhotoAttachPhotoCell v);
     }
@@ -176,6 +182,21 @@ public class PhotoAttachPhotoCell extends FrameLayout {
                     blurImageReceiver.setImageCoords(0, 0, getWidth(), getHeight());
                 }
                 imageReceiver.draw(canvas);
+
+                if (FenixConfig.getBlurGalleryPhotos() && !hasSpoiler && galleryBlurAlpha > 0.005f) {
+                    if (blurImageReceiver.getBitmap() != null) {
+                        float prevAlpha = blurImageReceiver.getAlpha();
+                        blurImageReceiver.setAlpha(galleryBlurAlpha);
+                        blurImageReceiver.draw(canvas);
+                        blurImageReceiver.setAlpha(prevAlpha);
+                    } else if (imageReceiver.getBitmap() != null) {
+                        if (galleryBlurScrimPaint == null) {
+                            galleryBlurScrimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                        }
+                        galleryBlurScrimPaint.setColor(ColorUtils.setAlphaComponent(getThemedColor(Theme.key_chat_attachPhotoBackground), (int) (235 * galleryBlurAlpha)));
+                        canvas.drawRect(0, 0, getWidth(), getHeight(), galleryBlurScrimPaint);
+                    }
+                }
 
                 if (hasSpoiler && spoilerRevealProgress != 1f && (photoEntry == null || !photoEntry.isAttachSpoilerRevealed)) {
                     if (spoilerRevealProgress != 0f) {
@@ -366,6 +387,48 @@ public class PhotoAttachPhotoCell extends FrameLayout {
         }
     }
 
+    public void setGalleryBlurRevealed(boolean revealed, boolean animated) {
+        if (galleryBlurRevealed == revealed && (animated || galleryBlurAnimator == null)) {
+            return;
+        }
+        galleryBlurRevealed = revealed;
+        if (galleryBlurAnimator != null) {
+            galleryBlurAnimator.cancel();
+            galleryBlurAnimator = null;
+        }
+        final float target = revealed ? 0f : 1f;
+        if (!animated) {
+            galleryBlurAlpha = target;
+            imageView.invalidate();
+            return;
+        }
+        galleryBlurAnimator = ValueAnimator.ofFloat(galleryBlurAlpha, target);
+        galleryBlurAnimator.setDuration(160);
+        galleryBlurAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+        galleryBlurAnimator.addUpdateListener(a -> {
+            galleryBlurAlpha = (float) a.getAnimatedValue();
+            imageView.invalidate();
+        });
+        galleryBlurAnimator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (galleryBlurAnimator == animation) {
+                    galleryBlurAnimator = null;
+                }
+            }
+        });
+        galleryBlurAnimator.start();
+    }
+
+    private void resetGalleryBlurState() {
+        galleryBlurRevealed = false;
+        if (galleryBlurAnimator != null) {
+            galleryBlurAnimator.cancel();
+            galleryBlurAnimator = null;
+        }
+        galleryBlurAlpha = 1f;
+    }
+
     public void setHasSpoiler(boolean hasSpoiler) {
         setHasSpoiler(hasSpoiler, null);
     }
@@ -390,11 +453,13 @@ public class PhotoAttachPhotoCell extends FrameLayout {
 
             this.hasSpoiler = hasSpoiler;
             this.crossfadeDuration = crossfadeDuration;
-            imageView.setHasBlur(hasSpoiler);
+            imageView.setHasBlur(hasSpoiler || FenixConfig.getBlurGalleryPhotos());
             imageView.invalidate();
             if (hasSpoiler) {
                 updateSpoilers2(hasSpoiler);
             }
+        } else {
+            imageView.setHasBlur(hasSpoiler || FenixConfig.getBlurGalleryPhotos());
         }
     }
 
@@ -451,6 +516,7 @@ public class PhotoAttachPhotoCell extends FrameLayout {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        resetGalleryBlurState();
         if (spoilerEffect2 != null) {
             spoilerEffect2.detach(this);
         }
@@ -530,6 +596,7 @@ public class PhotoAttachPhotoCell extends FrameLayout {
 
     public void setPhotoEntry(MediaController.PhotoEntry entry, boolean selectedMultiple, boolean needCheckShow, boolean last, boolean allowLivePhotos) {
         pressed = false;
+        resetGalleryBlurState();
         photoEntry = entry;
         isLast = last;
         this.allowLivePhotos = allowLivePhotos;
@@ -577,6 +644,7 @@ public class PhotoAttachPhotoCell extends FrameLayout {
 
     public void setPhotoEntry(MediaController.SearchImage searchImage, boolean needCheckShow, boolean last) {
         pressed = false;
+        resetGalleryBlurState();
         searchEntry = searchImage;
         isLast = last;
 

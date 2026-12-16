@@ -50,6 +50,7 @@ import android.text.TextUtils;
 import android.util.Pair;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.TextureView;
@@ -75,6 +76,7 @@ import androidx.recyclerview.widget.LinearSmoothScroller;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.exteragram.messenger.ExteraConfig;
+import com.exteragram.messenger.fenix.FenixConfig;
 import com.exteragram.messenger.utils.system.SystemUtils;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -742,6 +744,8 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         return arrayList;
     }
 
+    private PhotoAttachPhotoCell revealedGalleryBlurCell;
+
     public ChatAttachAlertPhotoLayout(ChatAttachAlert alert, Context context, boolean forceDarkTheme, boolean needCamera, Theme.ResourcesProvider resourcesProvider) {
         super(alert, context, resourcesProvider);
         this.forceDarkTheme = forceDarkTheme;
@@ -803,6 +807,23 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         parentAlert.selectedMenuItem.setFitSubItems(true);
 
         gridView = new RecyclerListView(context, resourcesProvider) {
+            @Override
+            public boolean dispatchTouchEvent(MotionEvent e) {
+                if (revealedGalleryBlurCell != null) {
+                    int action = e.getActionMasked();
+                    if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                        revealedGalleryBlurCell.setGalleryBlurRevealed(false, true);
+                        revealedGalleryBlurCell = null;
+                        requestDisallowInterceptTouchEvent(false);
+                        return true;
+                    }
+                    if (action == MotionEvent.ACTION_MOVE) {
+                        return true;
+                    }
+                }
+                return super.dispatchTouchEvent(e);
+            }
+
             @Override
             public boolean onTouchEvent(MotionEvent e) {
                 if (e.getAction() == MotionEvent.ACTION_DOWN && e.getY() < parentAlert.scrollOffsetY[0] - dp(80)) {
@@ -1085,6 +1106,17 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 }
                 return true;
             } else if (view instanceof PhotoAttachPhotoCell) {
+                if (FenixConfig.getBlurGalleryPhotos()) {
+                    PhotoAttachPhotoCell photoCell = (PhotoAttachPhotoCell) view;
+                    if (revealedGalleryBlurCell != null && revealedGalleryBlurCell != photoCell) {
+                        revealedGalleryBlurCell.setGalleryBlurRevealed(false, true);
+                    }
+                    revealedGalleryBlurCell = photoCell;
+                    revealedGalleryBlurCell.setGalleryBlurRevealed(true, true);
+                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                    gridView.requestDisallowInterceptTouchEvent(true);
+                    return true;
+                }
                 itemRangeSelector.startSelection(view, position);
             }
             return false;
@@ -3696,6 +3728,10 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
     @Override
     public void onDestroy() {
+        if (revealedGalleryBlurCell != null) {
+            revealedGalleryBlurCell.setGalleryBlurRevealed(false, false);
+            revealedGalleryBlurCell = null;
+        }
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.cameraInitied);
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.albumsDidLoad);
     }
@@ -3959,6 +3995,10 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     @Override
     public void onHide() {
         isHidden = true;
+        if (revealedGalleryBlurCell != null) {
+            revealedGalleryBlurCell.setGalleryBlurRevealed(false, false);
+            revealedGalleryBlurCell = null;
+        }
         int count = gridView.getChildCount();
         for (int a = 0; a < count; a++) {
             View child = gridView.getChildAt(a);

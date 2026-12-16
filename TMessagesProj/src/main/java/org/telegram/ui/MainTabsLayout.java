@@ -22,6 +22,8 @@ import androidx.dynamicanimation.animation.SpringForce;
 
 import android.util.Log;
 
+import com.exteragram.messenger.fenix.FenixNativeBridge;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedLinearLayout;
@@ -53,6 +55,24 @@ public class MainTabsLayout extends AnimatedLinearLayout {
     private boolean fillAvailableWidth;
     private boolean swipeSelectionEnabled = true;
     private boolean drawTopDivider;
+    private boolean fenixMainExpressive;
+    private boolean fenixCompactExpressive;
+    private float[] fenixLayoutOut;
+
+    public void setFenixExpressiveMode(boolean mainExpressive, boolean compactExpressive) {
+        if (this.fenixMainExpressive != mainExpressive || this.fenixCompactExpressive != compactExpressive) {
+            this.fenixMainExpressive = mainExpressive;
+            this.fenixCompactExpressive = compactExpressive;
+            requestLayout();
+        }
+    }
+
+    public void onFenixSelectionChanged(boolean animated) {
+        if (!animated) {
+            setSkipNextLayoutAnimation(true);
+        }
+        requestLayout();
+    }
 
     public void setMaxWidth(int maxWidthPx) {
         if (this.maxWidthPx != maxWidthPx) {
@@ -87,6 +107,96 @@ public class MainTabsLayout extends AnimatedLinearLayout {
 
         if (maxWidthPx > 0 && width > maxWidthPx) {
             width = maxWidthPx;
+        }
+
+        if (fenixMainExpressive || fenixCompactExpressive) {
+            if (width <= 0) {
+                width = AndroidUtilities.displaySize.x - dp(88);
+            }
+            final int fenixMaxTotalWidth = Math.max(dp(140), width - getPaddingLeft() - getPaddingRight());
+            measureTabTexts(fenixMainExpressive ? 13f : 12f);
+            if (visibleChildCount > 0) {
+                if (fenixCompactExpressive) {
+                    final float slotW = Math.min(dp(42), fenixMaxTotalWidth / (float) visibleChildCount);
+                    for (int a = 0, N = getChildCount(); a < N; a++) {
+                        final View child = getChildAt(a);
+                        tabsTextWidthWithMargin[a] = isViewVisible(child) ? slotW : 0f;
+                        tabsWeight[a] = 0;
+                    }
+                } else {
+                    int activeVisibleIndex = 0;
+                    int vi = 0;
+                    for (int a = 0, N = getChildCount(); a < N; a++) {
+                        final View child = getChildAt(a);
+                        if (!isViewVisible(child)) {
+                            tabsTextWidthWithMargin[a] = 0;
+                            tabsWeight[a] = 0;
+                            continue;
+                        }
+                        if (child instanceof GlassTabView && ((GlassTabView) child).isTabSelected()) {
+                            activeVisibleIndex = vi;
+                        }
+                        vi++;
+                    }
+                    final float collapsedW = dp(42);
+                    final float uniformExpandedW = Math.max(
+                            dp(92),
+                            Math.min(dp(128), dp(22) + dp(6) + biggestTabTextWidth + dp(24))
+                    );
+                    final int outLen = visibleChildCount * 4 + 3;
+                    if (fenixLayoutOut == null || fenixLayoutOut.length < outLen) {
+                        fenixLayoutOut = new float[outLen];
+                    }
+                    FenixNativeBridge.computeToolbarLayout(
+                            visibleChildCount,
+                            (float) activeVisibleIndex,
+                            uniformExpandedW,
+                            collapsedW,
+                            0f,
+                            false,
+                            fenixLayoutOut
+                    );
+                    float totalWidth = 0f;
+                    vi = 0;
+                    for (int a = 0, N = getChildCount(); a < N; a++) {
+                        final View child = getChildAt(a);
+                        if (!isViewVisible(child)) {
+                            tabsTextWidthWithMargin[a] = 0f;
+                            continue;
+                        }
+                        final float itemW = fenixLayoutOut[vi * 4 + 1];
+                        tabsTextWidthWithMargin[a] = itemW;
+                        totalWidth += itemW;
+                        vi++;
+                    }
+                    if (totalWidth > fenixMaxTotalWidth && totalWidth > 0f) {
+                        final float m = fenixMaxTotalWidth / totalWidth;
+                        for (int a = 0, N = getChildCount(); a < N; a++) {
+                            tabsTextWidthWithMargin[a] *= m;
+                        }
+                    }
+                }
+            }
+            int l = 0;
+            for (int a = 0, N = getChildCount(); a < N; a++) {
+                if (!isViewVisible(getChildAt(a))) {
+                    tabsWidth[a] = 0;
+                    tabsLeftPos[a] = l;
+                    continue;
+                }
+                tabsWidth[a] = Math.round(tabsTextWidthWithMargin[a]);
+                tabsLeftPos[a] = l;
+                l += tabsWidth[a];
+            }
+            setMeasuredDimension(l + getPaddingLeft() + getPaddingRight(), height);
+            for (int a = 0, N = getChildCount(); a < N; a++) {
+                final View child = getChildAt(a);
+                child.measure(
+                        MeasureSpec.makeMeasureSpec(tabsWidth[a], MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(tabHeight, MeasureSpec.EXACTLY));
+            }
+            calculateTotalSizesAfterMeasure();
+            return;
         }
 
         final int maxTotalWidthForTabs = width - getPaddingLeft() - getPaddingRight();
@@ -336,6 +446,9 @@ public class MainTabsLayout extends AnimatedLinearLayout {
             if (child instanceof GlassTabView) {
                 ((GlassTabView) child).setSelected(child == tab, animated);
             }
+        }
+        if (fenixMainExpressive) {
+            requestLayout();
         }
     }
 

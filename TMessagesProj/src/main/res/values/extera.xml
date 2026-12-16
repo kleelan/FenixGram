@@ -1460,4 +1460,85 @@
     <string name="MessageExportStickerToSavedMessages">Sticker sent to **Saved Messages**.</string>
     <string name="MessageExportStickerToUser">Sticker sent to **%1$s**.</string>
     <string name="MessageExportStickerToChats">Sticker sent to **%1$s**.</string>
+
+    <!-- FenixGram -->
+    <string name="fenixAppName" translatable="false">FenixGram</string>
+    <string name="FenixPreferences">FenixGram Preferences</string>
+    <string name="FenixMusic">Music</string>
+    <string name="FenixFeatureInAlphaTitle">Feature in Alpha</string>
+    <string name="FenixFeatureInAlphaInfo">This section is currently in alpha and is not yet available.</string>
+    <string name="FenixCommunity">FenixGram Community</string>
+    <string name="FenixCommunitySubtitle">Official FenixGram updates &amp; discussions</string>
+
+    <!-- FenixGram Privacy -->
+    <string name="FenixPrivacy">Privacy</string>
+    <string name="FenixHidePhoneNumberInProfiles">Hide Phone Number in Profiles</string>
+    <string name="FenixBlurGalleryPhotos">Blur Photos in Gallery</string>
+    <string name="FenixBlurGalleryPhotosInfo">Hold a photo to temporarily reveal it.</string>
+    <string name="FenixExceptions">Exceptions</string>
+    <string name="FenixTapToChoose">Tap to choose</string>
+
+    <!-- FenixGram Cleaning -->
+    <string name="FenixCleaning">Cleaning</string>
+    <string name="FenixShowContactCleanupButton">Show Deletion Contact Button</string>
+    <string name="FenixShowDeleteMyMessagesButton">Show Delete My Messages Button</string>
+    <string name="FenixShowReadAllButton">Show Read All Button in The Drawer</string>
+    <string name="FenixContactCleanupTitle">Contact Cleanup</string>
+    <string name="FenixContactCleanupAll">All Contacts</string>
+    <string name="FenixContactCleanupNonMutual">All Non-Mutual Contacts</string>
+    <string name="FenixContactCleanupManual">Select Contacts Manually</string>
+    <string name="FenixContactCleanupCount_one">%1$d contact</string>
+    <string name="FenixContactCleanupCount_other">%1$d contacts</string>
+    <string name="FenixContactCleanupConfirmTitle">Delete Contacts?</string>
+    <string name="FenixContactCleanupConfirmMessage">Are you sure you want to delete %1$d contacts from your Telegram contact list?</string>
+    <string name="FenixNoContactsToClean">No matching contacts found.</string>
+    <string name="FenixSelectContactsTitle">Select Contacts</string>
+    <string name="FenixDeleteSelectedContacts">Delete Selected (%1$d)</string>
+    <string name="FenixMutualBadge">Mutual contact</string>
+    <string name="FenixNonMutualBadge">Non-mutual contact</string>
+    <string name="FenixDeleteMyMessages">Delete My Messages</string>
+    <string name="FenixDeleteMyMessagesConfirm">Are you sure you want to delete all of your messages in this chat? This action cannot be undone.</string>
+    <string name="FenixDeletingMessages">Deleting your messages…</string>
+    <string name="FenixDeletedMessagesCount">Deleted %1$d of your messages.</string>
+    <string name="FenixNoOwnMessagesFound">No messages from you were found in this chat.</string>
+    <string name="FenixReadAll">Read All</string>
+    <string name="FenixAllChatsRead">All chats marked as read.</string>
+
+    <!-- FenixGram MD3 Expressive & General -->
+    <string name="FenixMd3Expressive">MD3 Expressive</string>
+    <string name="FenixMd3ExpressiveBottomToolbar">MD3 Expressive Bottom Toolbar</string>
+    <string name="FenixMd3CompactToolbar">Compact MD3 Toolbar Ver</string>
+    <string name="FenixMd3ChipFolders">MD3 Chip Folders</string>
+    <string name="FenixMd3AvatarShapes">Avatar Shapes</string>
+    <string name="FenixMd3AvatarShapesProfileOnly">Shape Only in Profile</string>
+    <string name="FenixMonochromeUi">Monochrome UI</string>
+    <string name="FenixMonochromeLinks">Links</string>
+    <string name="FenixMonochromeButtons">Buttons</string>
+    <string name="FenixMonochromeSecondaryText">Secondary text and subtitles</string>
+    <string name="FenixMonochromeProfileBackground">Profile backgrounds</string>
+    <string name="FenixMonochromeProfileAccent">Profile accent colors</string>
+    <string name="FenixMonochromeStoryRings">Story rings and outlines</string>
+    <string name="FenixMonochromeOtherAccents">Other UI accents</string>
+    <string name="FenixMonochromeCustomColor">Custom Color</string>
+    <string name="FenixMonochromePickColor">Select Color</string>
+    <string name="FenixRestoreExteraNames">Restore ExteraGram Names</string>
+    <string name="FenixChipSampleCreated">Created</string>
+    <string name="FenixChipSampleBots">Bots</string>
+    <string name="FenixChipSampleHuman">Human</string>
+
+    <!-- FenixGram App Icons -->
+    <string name="AppIconFenixMain">Main</string>
+    <string name="AppIconFenixMainInfo" translatable="false">FenixGram signature icon</string>
+    <string name="AppIconFenixWhite">White</string>
+    <string name="AppIconFenixBlack">Black</string>
+    <string name="AppIconFenixKleelan" translatable="false">KleeLan Like</string>
+    <string name="AppIconFenixSnowy">Snowy</string>
+    <string name="AppIconExtera" translatable="false">exteraGram</string>
+    <string name="AppIconTelegram" translatable="false">Telegram</string>
+    <string name="AppIconTelegramClassic">Classic</string>
+    <string name="AppIconTelegramVintage">Vintage</string>
+    <string name="AppIconTelegramAqua">Aqua</string>
+    <string name="AppIconTelegramPremium">Premium</string>
+    <string name="AppIconTelegramTurbo">Turbo</string>
+    <string name="AppIconTelegramNox">Nox</string>
 </resources>

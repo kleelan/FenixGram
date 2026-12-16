@@ -62,6 +62,8 @@ import com.exteragram.messenger.utils.network.RemoteUtils;
 
 import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.SQLite.SQLiteDatabase;
+import com.exteragram.messenger.fenix.FenixMonochromeManager;
+
 import org.telegram.SQLite.SQLiteException;
 import org.telegram.SQLite.SQLitePreparedStatement;
 import org.telegram.messenger.browser.Browser;
@@ -5380,47 +5382,68 @@ public class MessagesController extends BaseController implements NotificationCe
 
         public int getColor(int i, Theme.ResourcesProvider resourcesProvider) {
             if (i < 0 || i > 5) return 0;
+            final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            if (FenixMonochromeManager.shouldRecolorProfileAccent()) {
+                return FenixMonochromeManager.getProfileAccentColor(isDark, i);
+            }
             if (isDefaultName && id >= 0 && id < 7) {
                 return Theme.getColor(Theme.keys_avatar_nameInMessage[id], resourcesProvider);
             }
-            final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
             return palette(isDark, resourcesProvider)[i];
         }
         public int getLvl(boolean isGroup) {
             return isGroup ? groupLvl : channelLvl;
         }
         public int getColor1(boolean isDark) {
+            if (FenixMonochromeManager.shouldRecolorProfileAccent()) {
+                return FenixMonochromeManager.getProfileAccentColor(isDark, 0);
+            }
             return palette(isDark)[0];
         }
         public int getColor2(boolean isDark) {
+            if (FenixMonochromeManager.shouldRecolorProfileAccent()) {
+                return FenixMonochromeManager.getProfileAccentColor(isDark, 1);
+            }
             return palette(isDark)[1];
         }
         public int getColor3(boolean isDark) {
+            if (FenixMonochromeManager.shouldRecolorProfileAccent()) {
+                return FenixMonochromeManager.getProfileAccentColor(isDark, 2);
+            }
             return palette(isDark)[2];
         }
         public int getColor4(boolean isDark) {
+            if (FenixMonochromeManager.shouldRecolorProfileAccent()) {
+                return FenixMonochromeManager.getProfileAccentColor(isDark, 3);
+            }
             return palette(isDark)[3];
         }
         public int getColor5(boolean isDark) {
+            if (FenixMonochromeManager.shouldRecolorProfileAccent()) {
+                return FenixMonochromeManager.getProfileAccentColor(isDark, 4);
+            }
             return palette(isDark)[4];
         }
         public int getColor6(boolean isDark) {
+            if (FenixMonochromeManager.shouldRecolorProfileAccent()) {
+                return FenixMonochromeManager.getProfileAccentColor(isDark, 5);
+            }
             return palette(isDark)[5];
         }
         public int getColor1() {
-            return palette(Theme.isCurrentThemeDark())[0];
+            return getColor1(Theme.isCurrentThemeDark());
         }
         public int getColor2() {
-            return palette(Theme.isCurrentThemeDark())[1];
+            return getColor2(Theme.isCurrentThemeDark());
         }
         public int getColor3() {
-            return palette(Theme.isCurrentThemeDark())[2];
+            return getColor3(Theme.isCurrentThemeDark());
         }
         public int getColor4() {
-            return palette(Theme.isCurrentThemeDark())[3];
+            return getColor4(Theme.isCurrentThemeDark());
         }
         public int getColor5() {
-            return palette(Theme.isCurrentThemeDark())[4];
+            return getColor5(Theme.isCurrentThemeDark());
         }
         public boolean hasColor2() {
             return getColor2() != getColor1();
@@ -5438,15 +5461,27 @@ public class MessagesController extends BaseController implements NotificationCe
             return getColor6(isDark) != getColor1(isDark);
         }
         public int getBgColor1(boolean isDark) {
+            if (FenixMonochromeManager.shouldRecolorProfileBackground()) {
+                return FenixMonochromeManager.getProfileBgColor1(isDark);
+            }
             return hasColor6(isDark) ? getColor3(isDark) : getColor2(isDark);
         }
         public int getBgColor2(boolean isDark) {
+            if (FenixMonochromeManager.shouldRecolorProfileBackground()) {
+                return FenixMonochromeManager.getProfileBgColor2(isDark);
+            }
             return hasColor6(isDark) ? getColor4(isDark) : getColor2(isDark);
         }
         public int getStoryColor1(boolean isDark) {
+            if (FenixMonochromeManager.shouldRecolorStoryRings()) {
+                return FenixMonochromeManager.getStoryRingColor1(isDark);
+            }
             return hasColor6(isDark) ? getColor5(isDark) : getColor3(isDark);
         }
         public int getStoryColor2(boolean isDark) {
+            if (FenixMonochromeManager.shouldRecolorStoryRings()) {
+                return FenixMonochromeManager.getStoryRingColor2(isDark);
+            }
             return hasColor6(isDark) ? getColor6(isDark) : getColor4(isDark);
         }
         public int getAvatarColor1() {

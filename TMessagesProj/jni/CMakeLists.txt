@@ -231,7 +231,7 @@ set(NATIVE_LIB "tmessages.49")
 
 #tmessages
 add_library(${NATIVE_LIB} SHARED
-        jni.c
+        ../../rust-jni/integration/jni_onload_stub.c
         audio.c
         webm_encoder.c
         image.cpp
@@ -353,6 +353,8 @@ target_link_libraries(${NATIVE_LIB}
         OpenSLES
         cpufeatures
         breakpad)
+
+include(${CMAKE_CURRENT_SOURCE_DIR}/../../rust-jni/integration/rust_link.cmake)
 
 if (EXTERA_HOOK_EMBEDDED)
     target_link_libraries(${NATIVE_LIB}

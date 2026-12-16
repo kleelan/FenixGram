@@ -528,7 +528,7 @@ public class DrawerContainer extends FrameLayout implements NotificationCenter.N
         }
     }
 
-    private void refreshContents() {
+    public void refreshContents() {
         headerView.updateUserInfo();
         accountPickerView.loadAccounts();
 

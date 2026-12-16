@@ -51,6 +51,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.exteragram.messenger.config.BottomNavigationBar;
+import com.exteragram.messenger.fenix.FenixConfig;
+import com.exteragram.messenger.fenix.FenixContactCleanupSheet;
 import com.exteragram.messenger.utils.ui.tabs.HideOnScrollTracker;
 import com.exteragram.messenger.utils.ui.tabs.MainTabsUiHelper;
 
@@ -176,6 +178,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
 
     private final static int search_button = 0;
     private final static int sort_button = 1;
+    private final static int cleanup_contacts = 2;
 
     private final static int delete = 100;
 
@@ -301,6 +304,8 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                     performSelectedContactsDelete();
                 } else if (id == sort_button) {
                     toggleSort();
+                } else if (id == cleanup_contacts) {
+                    new FenixContactCleanupSheet(ContactsActivity.this).show();
                 }
             }
         });
@@ -360,6 +365,10 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
             }
         });
         if (!createSecretChat && !returnAsResult) {
+            if (FenixConfig.getShowContactCleanupButton()) {
+                SimpleActionBarMenuItem cleanupItem = menu.addItem(cleanup_contacts, R.drawable.msg_delete);
+                cleanupItem.setContentDescription(getString(R.string.FenixContactCleanupTitle));
+            }
             sortItem = menu.addItem(sort_button, sortByName ? R.drawable.msg_contacts_time : R.drawable.msg_contacts_name);
             sortItem.setContentDescription(getString(R.string.AccDescrContactSorting));
 
@@ -1539,6 +1548,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                 .setDimAlpha(0x08)
                 .addIf(getUserConfig().showContactsTab, R.drawable.msg_archive_hide, getString(R.string.HideContactsTab), () -> getUserConfig().setShowContactsTab(fragment, false))
                 .addIf(!getUserConfig().showContactsTab, R.drawable.menu_add_tab_24, getString(R.string.ShowContactsTab), () -> getUserConfig().setShowContactsTab(fragment, true))
+                .addIf(FenixConfig.getShowContactCleanupButton(), R.drawable.msg_delete, getString(R.string.FenixContactCleanupTitle), true, () -> new FenixContactCleanupSheet(this).show())
                 .translate(0, -dp(64)));
     }
 }

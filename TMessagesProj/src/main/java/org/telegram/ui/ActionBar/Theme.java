@@ -76,6 +76,8 @@ import androidx.core.math.MathUtils;
 
 import com.exteragram.messenger.DividerStyle;
 import com.exteragram.messenger.ExteraConfig;
+import com.exteragram.messenger.fenix.FenixConfig;
+import com.exteragram.messenger.fenix.FenixMonochromeManager;
 import com.exteragram.messenger.utils.text.LocaleUtils;
 import com.exteragram.messenger.utils.ui.MonetUtils;
 
@@ -9281,7 +9283,7 @@ public class Theme {
         return getColor(key, null, true);
     }
 
-    public static int getColor(int key, ResourcesProvider provider) {
+    public static int getColorRawWithoutMonochrome(int key, ResourcesProvider provider) {
         if (key == key_divider && !resolvingDividerColor && ExteraConfig.getDividerStyle() != DividerStyle.LINE) {
             return 0x00ffffff;
         }
@@ -9293,6 +9295,31 @@ public class Theme {
                 }
             }
             return provider.getColor(key);
+        }
+        if (SharedConfig.compactMode) {
+            final Integer compactColor = getCompactColor(key, null);
+            if (compactColor != null) {
+                return compactColor;
+            }
+        }
+        return getRawColor(key, null, false);
+    }
+
+    public static int getColor(int key, ResourcesProvider provider) {
+        if (key == key_divider && !resolvingDividerColor && ExteraConfig.getDividerStyle() != DividerStyle.LINE) {
+            return 0x00ffffff;
+        }
+        if (provider != null) {
+            int color;
+            if (provider.isCompactMode()) {
+                final Integer compactColor = getCompactColor(key, provider);
+                if (compactColor != null) {
+                    color = compactColor;
+                    return FenixConfig.getMonochromeUi() ? FenixMonochromeManager.transformColor(key, color, provider) : color;
+                }
+            }
+            color = provider.getColor(key);
+            return FenixConfig.getMonochromeUi() ? FenixMonochromeManager.transformColor(key, color, provider) : color;
         }
         return getColor(key);
     }
@@ -9310,17 +9337,20 @@ public class Theme {
     }
 
     public static int getColor(int key, boolean[] isDefault, boolean ignoreAnimation) {
+        int color;
         if (SharedConfig.compactMode) {
             // compact mode swaps some message colors for its own keys, see getCompactColor
             final Integer compactColor = getCompactColor(key, null);
             if (compactColor != null) {
-                return compactColor;
+                color = compactColor;
+                return FenixConfig.getMonochromeUi() ? FenixMonochromeManager.transformColor(key, color, null) : color;
             }
         }
         if (key == key_divider && !resolvingDividerColor && ExteraConfig.getDividerStyle() != DividerStyle.LINE) {
             return 0x00ffffff;
         }
-        return getRawColor(key, isDefault, ignoreAnimation);
+        color = getRawColor(key, isDefault, ignoreAnimation);
+        return FenixConfig.getMonochromeUi() ? FenixMonochromeManager.transformColor(key, color, null) : color;
     }
 
     private static boolean resolvingDividerColor;

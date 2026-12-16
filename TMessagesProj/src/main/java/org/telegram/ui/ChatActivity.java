@@ -134,6 +134,8 @@ import androidx.viewpager.widget.PagerAdapter;
 import androidx.viewpager.widget.ViewPager;
 
 import com.exteragram.messenger.ExteraConfig;
+import com.exteragram.messenger.fenix.FenixConfig;
+import com.exteragram.messenger.fenix.FenixMessageCleanupHelper;
 import com.exteragram.messenger.export.ui.ExportActivity;
 import com.exteragram.messenger.player.PlayerLauncher;
 import com.exteragram.messenger.player.mini.MiniPlayerUiHelper;
@@ -1960,6 +1962,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int recent_actions = 93;
     private final static int show_pinned = 94;
     private final static int export_history = 98;
+    private final static int delete_my_messages = 99;
 
     private final static int id_chat_compose_panel = 1000;
 
@@ -4343,6 +4346,8 @@ public class ChatActivity extends BaseFragment implements
                             }
                         }
                     });
+                } else if (id == delete_my_messages) {
+                    FenixMessageCleanupHelper.confirmAndDeleteMyMessages(ChatActivity.this);
                 } else if (id == share_contact) {
                     if (currentUser == null || getParentActivity() == null) {
                         return;
@@ -4884,6 +4889,9 @@ public class ChatActivity extends BaseFragment implements
             if (!isTopic && !ChatObject.isMonoForum(currentChat)) {
                 clearHistoryItem = headerItem.lazilyAddSubItem(clear_history, R.drawable.msg_clear,
                     LocaleController.getString(UserObject.isBotForum(currentUser) ? R.string.ClearAllHistory : R.string.ClearHistory));
+            }
+            if (FenixConfig.getShowDeleteMyMessagesButton()) {
+                headerItem.lazilyAddSubItem(delete_my_messages, R.drawable.msg_delete, LocaleController.getString(R.string.FenixDeleteMyMessages));
             }
             boolean addedSettings = false;
             if (!isTopic) {

@@ -25,8 +25,12 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 
 import com.exteragram.messenger.ExteraConfig;
+import com.exteragram.messenger.fenix.FenixCleanupHelper;
+import com.exteragram.messenger.fenix.FenixConfig;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
@@ -121,6 +125,22 @@ public class DrawerMenuView extends ScrollView {
                 container.addView(itemView);
             }
             hasVisibleItems = true;
+        }
+        if (FenixConfig.getShowReadAllButton()) {
+            if (hasVisibleItems) {
+                var divider = new View(getContext());
+                divider.setBackgroundColor(Theme.getDividerColor(null));
+                container.addView(divider, createDividerLayoutParams());
+            }
+            var readAllView = new DrawerMenuItemView(getContext());
+            readAllView.setMenuItem(Integer.MIN_VALUE + 10, currentAccount, R.drawable.msg_markread, LocaleController.getString(R.string.FenixReadAll));
+            readAllView.setOnClickListener(v -> {
+                if (onItemClick != null) {
+                    onItemClick.run();
+                }
+                FenixCleanupHelper.readAllDialogs(currentAccount, fragment);
+            });
+            container.addView(readAllView);
         }
     }
 
