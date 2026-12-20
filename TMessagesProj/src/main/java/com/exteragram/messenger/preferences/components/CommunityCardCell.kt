@@ -32,6 +32,7 @@ import org.telegram.messenger.AndroidUtilities.dp
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.R
 import org.telegram.messenger.utils.DrawableUtils
+import org.telegram.tgnet.TLObject
 import org.telegram.tgnet.TLRPC
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Components.AvatarDrawable
@@ -101,13 +102,13 @@ class CommunityCardCell(
         updateColors()
     }
 
-    fun set(chat: TLRPC.Chat?, title: CharSequence?, subtitle: CharSequence?, divider: Boolean) {
+    fun set(peer: TLObject?, title: CharSequence?, subtitle: CharSequence?, divider: Boolean) {
         titleView.text = title
         subtitleView.text = subtitle
-        if (chat != null) {
-            avatarView.setForUserOrChat(chat, AvatarDrawable(chat))
-        } else {
-            avatarView.setImageDrawable(AvatarDrawable().apply { setInfo(0L, title?.toString(), null) })
+        when (peer) {
+            is TLRPC.Chat -> avatarView.setForUserOrChat(peer, AvatarDrawable(peer))
+            is TLRPC.User -> avatarView.setForUserOrChat(peer, AvatarDrawable(peer))
+            else -> avatarView.setImageDrawable(AvatarDrawable().apply { setInfo(0L, title?.toString(), null) })
         }
         if (needDivider != divider) {
             needDivider = divider
@@ -164,7 +165,7 @@ class CommunityCardCell(
             adapter: UniversalAdapter?,
             listView: UniversalRecyclerView?,
         ) {
-            (view as CommunityCardCell).set(item.`object` as? TLRPC.Chat, item.text, item.subtext, divider)
+            (view as CommunityCardCell).set(item.`object` as? TLObject, item.text, item.subtext, divider)
         }
 
         override fun equals(a: UItem, b: UItem): Boolean = a.id == b.id
@@ -178,13 +179,17 @@ class CommunityCardCell(
             }
 
             @JvmStatic
-            fun of(id: Int, chat: TLRPC.Chat?, title: CharSequence, subtitle: CharSequence?): UItem =
+            fun of(id: Int, peer: TLObject?, title: CharSequence, subtitle: CharSequence?): UItem =
                 UItem.ofFactory(Factory::class.java).apply {
                     this.id = id
                     text = title
                     subtext = subtitle
-                    `object` = chat
+                    `object` = peer
                 }
+
+            @JvmStatic
+            fun of(id: Int, chat: TLRPC.Chat?, title: CharSequence, subtitle: CharSequence?): UItem =
+                of(id, chat as TLObject?, title, subtitle)
         }
     }
 

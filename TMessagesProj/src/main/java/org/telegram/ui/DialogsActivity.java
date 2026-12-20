@@ -936,6 +936,34 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         private Rect blurBounds = new Rect();
 
+        private int getMd3FilterTabsBlurBottom(int baseBottom) {
+            if (!FenixConfig.getMd3ChipFolders() || inPreviewMode || filterTabsView == null || filterTabsView.getVisibility() != View.VISIBLE || filterTabsView.getMeasuredHeight() <= 0 || filterTabsView.getAlpha() <= 0f) {
+                return baseBottom;
+            }
+            final int tabsBottom = Math.round(filterTabsView.getY() + filterTabsView.getMeasuredHeight());
+            return Math.max(baseBottom, tabsBottom);
+        }
+
+        private void drawUnifiedTopBlur(Canvas canvas, int topY, int actionBarBottom, int md3TabsBottom, float md3TabsAlpha, Paint scrimPaint) {
+            final int clampedTop = Math.max(0, topY);
+            if (md3TabsBottom > actionBarBottom && md3TabsAlpha >= 0.999f) {
+                blurBounds.set(0, clampedTop, getMeasuredWidth(), md3TabsBottom);
+                drawBlurRect(canvas, 0, blurBounds, scrimPaint, true);
+            } else {
+                if (actionBarBottom > clampedTop) {
+                    blurBounds.set(0, clampedTop, getMeasuredWidth(), actionBarBottom);
+                    drawBlurRect(canvas, 0, blurBounds, scrimPaint, true);
+                }
+                final int extTop = Math.max(clampedTop, actionBarBottom);
+                if (md3TabsBottom > extTop && md3TabsAlpha > 0f) {
+                    final int save = canvas.saveLayerAlpha(0, extTop, getMeasuredWidth(), md3TabsBottom, Math.round(255 * md3TabsAlpha));
+                    blurBounds.set(0, extTop, getMeasuredWidth(), md3TabsBottom);
+                    drawBlurRect(canvas, 0, blurBounds, scrimPaint, true);
+                    canvas.restoreToCount(save);
+                }
+            }
+        }
+
         @Override
         protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
             if (child == blurredView) {
@@ -950,7 +978,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
                 final boolean doNotClip = child == topPanelLayout || child == filterTabsView;
                 if (!doNotClip) {
-                    canvas.clipRect(0, -getY() + getActionBarTop() + getActionBarFullHeight(), getMeasuredWidth(), getMeasuredHeight());
+                    float clipTop = -getY() + getActionBarTop() + getActionBarFullHeight();
+                    if (FenixConfig.getMd3ChipFolders() && !inPreviewMode && filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE && filterTabsView.getAlpha() >= 0.999f) {
+                        clipTop = Math.max(clipTop, -getY() + filterTabsView.getY() + filterTabsView.getMeasuredHeight());
+                    }
+                    canvas.clipRect(0, clipTop, getMeasuredWidth(), getMeasuredHeight());
                 }
                 if (slideFragmentProgress != 1f) {
                     if (slideFragmentLite) {
@@ -1058,39 +1090,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             rightSlidingDialogContainer.setCurrentTop(top + actionBarHeight);
             float storiesAlpha = 1f;
-            if (whiteActionBar) {
-                if (searchAnimationProgress == 1f) {
-                    actionBarSearchPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
-                } else if (searchAnimationProgress == 0) {
-                    if (fragmentSearchField != null) {
-                        fragmentSearchField.setTranslationY(scrollYOffset + getSearchFieldAdditionOffset());
-                    }
-                }
-                blurBounds.set(0, top, getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
-                if (searchAnimationProgress < 0) {
-                    drawBlurRect(canvas, 0, blurBounds, searchAnimationProgress == 1f ? actionBarSearchPaint : actionBarDefaultPaint, true);
-                }
-                if (searchAnimationProgress > 0 && searchAnimationProgress < 1f) {
-                    actionBarSearchPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
-                    if (searchIsShowed || !searchWasFullyShowed) {
-                    } else {
-                        blurBounds.set(0, top, getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
-                        drawBlurRect(canvas, 0, blurBounds, actionBarSearchPaint, true);
-                    }
-                    if (fragmentSearchField != null) {
-                        fragmentSearchField.setTranslationY(top + actionBarHeight - (actionBar.getHeight() + (filterTabsView != null ? filterTabsView.getMeasuredHeight() : 0)) + getSearchFieldAdditionOffset());
-                    }
-                }
-            } else if (!inPreviewMode) {
-                if (progressToActionMode > 0) {
-                    actionBarSearchPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
-                    blurBounds.set(0, Math.max(0, top), getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
-                    drawBlurRect(canvas, 0, blurBounds, actionBarSearchPaint, true);
-                } else {
-                    blurBounds.set(0, Math.max(0, top), getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
-                    drawBlurRect(canvas, 0, blurBounds, actionBarDefaultPaint, true);
-                }
-            }
             tabsYOffset = 0;
             storiesYOffset = 0;
             final int searchFieldHeight = getSearchFieldHeight();
@@ -1137,8 +1136,38 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             updateContextViewPosition();
             updateStoriesViewAlpha(storiesAlpha);
+
+            final int actionBarBlurBottom = top + actionBarHeight - dp(2 * searchAnimationProgress);
+            final int md3TabsBottom = getMd3FilterTabsBlurBottom(actionBarBlurBottom);
+            final float md3TabsAlpha = (md3TabsBottom > actionBarBlurBottom && filterTabsView != null) ? filterTabsView.getAlpha() : 0f;
+            if (whiteActionBar) {
+                if (searchAnimationProgress == 1f) {
+                    actionBarSearchPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                }
+                if (searchAnimationProgress < 0) {
+                    drawUnifiedTopBlur(canvas, top, actionBarBlurBottom, md3TabsBottom, md3TabsAlpha, searchAnimationProgress == 1f ? actionBarSearchPaint : actionBarDefaultPaint);
+                }
+                if (searchAnimationProgress > 0 && searchAnimationProgress < 1f) {
+                    actionBarSearchPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                    if (searchIsShowed || !searchWasFullyShowed) {
+                    } else {
+                        drawUnifiedTopBlur(canvas, top, actionBarBlurBottom, md3TabsBottom, md3TabsAlpha, actionBarSearchPaint);
+                    }
+                }
+            } else if (!inPreviewMode) {
+                if (progressToActionMode > 0) {
+                    actionBarSearchPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                    drawUnifiedTopBlur(canvas, Math.max(0, top), actionBarBlurBottom, md3TabsBottom, md3TabsAlpha, actionBarSearchPaint);
+                } else {
+                    drawUnifiedTopBlur(canvas, Math.max(0, top), actionBarBlurBottom, md3TabsBottom, md3TabsAlpha, actionBarDefaultPaint);
+                }
+            }
             super.dispatchDraw(canvas);
-            drawHeaderShadow(canvas, top + actionBarHeight);
+            int headerShadowY = top + actionBarHeight;
+            if (md3TabsBottom > headerShadowY && md3TabsAlpha > 0f) {
+                headerShadowY = Math.round(lerp(headerShadowY, md3TabsBottom, md3TabsAlpha));
+            }
+            drawHeaderShadow(canvas, headerShadowY);
 
             /*if (fragmentContextView != null && fragmentContextView.isCallStyle()) {
                 canvas.save();
@@ -2158,8 +2187,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 additionalPadding += h;
             }
 
-            t -= dp(5 * Math.max(filterTabsVisibility, topPanelsVisibility));
-            additionalPadding -= dp(5 * Math.max(filterTabsVisibility, topPanelsVisibility));
+            final float overlapVisibility = FenixConfig.getMd3ChipFolders() ? topPanelsVisibility : Math.max(filterTabsVisibility, topPanelsVisibility);
+            t -= dp(5 * overlapVisibility);
+            additionalPadding -= dp(5 * overlapVisibility);
 
             final int b = calculateListViewPaddingBottom();
             if (t != topPadding || b != getPaddingBottom()) {
@@ -5348,10 +5378,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         if (filterTabsView != null) {
             if (FenixConfig.getMd3ChipFolders()) {
-                BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryBlur.create(filterTabsView, BlurredBackgroundProviderImpl.tabsPanelNoShadow(resourceProvider));
-                filterTabsViewBackground.setRadius(0);
-                filterTabsViewBackground.setPadding(0);
-                filterTabsView.setBlurredBackground(filterTabsViewBackground);
+                filterTabsView.setBlurredBackground(null);
                 filterTabsView.setPadding(0, dp(6), 0, dp(8));
                 contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36 + 7 + 7, Gravity.TOP, 0, 0, 0, 0));
             } else {
@@ -6847,10 +6874,23 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         if (topBubblesFadeView != null) {
-            topBubblesFadeView.setTranslationY(fadeViewT - searchOffset);
-            final float s = lerp(dp(7), dp(50), Math.min(topPanelsVisibility, filtersTabVisibility));
-            topBubblesFadeView.setPosition(s, Math.min(dp(40), topPanelsHeight + filtersTabHeight - s));
-            topBubblesFadeView.setAlpha(Math.max(filtersTabVisibility, topPanelsVisibility));
+            if (FenixConfig.getMd3ChipFolders()) {
+                if (topPanelsVisibility > 0f) {
+                    topBubblesFadeView.setVisibility(View.VISIBLE);
+                    topBubblesFadeView.setTranslationY(fadeViewT + filtersTabHeight - searchOffset);
+                    topBubblesFadeView.setPosition(dp(7), Math.min(dp(40), topPanelsHeight));
+                    topBubblesFadeView.setAlpha(topPanelsVisibility);
+                } else {
+                    topBubblesFadeView.setAlpha(0f);
+                    topBubblesFadeView.setVisibility(View.GONE);
+                }
+            } else {
+                topBubblesFadeView.setVisibility(View.VISIBLE);
+                topBubblesFadeView.setTranslationY(fadeViewT - searchOffset);
+                final float s = lerp(dp(7), dp(50), Math.min(topPanelsVisibility, filtersTabVisibility));
+                topBubblesFadeView.setPosition(s, Math.min(dp(40), topPanelsHeight + filtersTabHeight - s));
+                topBubblesFadeView.setAlpha(Math.max(filtersTabVisibility, topPanelsVisibility));
+            }
         }
     }
 
@@ -14291,7 +14331,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (filterTabsView != null) {
             final boolean alphaChanged = filterTabsView.getAlpha() != factor;
 
-            final float s = lerp(0.98f, 1f, factor);
+            final float s = FenixConfig.getMd3ChipFolders() ? 1f : lerp(0.98f, 1f, factor);
             filterTabsView.setAlpha(factor);
             filterTabsView.setScaleX(s);
             filterTabsView.setScaleY(s);
