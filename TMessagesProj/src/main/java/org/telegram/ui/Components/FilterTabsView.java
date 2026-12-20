@@ -1639,7 +1639,7 @@ public class FilterTabsView extends FrameLayout {
     private int getFenixChipFillColor() {
         final int headerBg = ColorUtils.setAlphaComponent(getFenixHeaderBgColor(), 255);
         if (ColorUtils.calculateLuminance(headerBg) < 0.45) {
-            return 0xFFE4E4E8;
+            return 0xFFFFFFFF;
         }
         int accent = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
         if (ColorUtils.calculateContrast(ColorUtils.setAlphaComponent(accent, 255), headerBg) < 2.2) {
