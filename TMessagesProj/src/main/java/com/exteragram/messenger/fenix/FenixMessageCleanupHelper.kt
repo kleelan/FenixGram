@@ -67,7 +67,14 @@ object FenixMessageCleanupHelper {
         }
         chatActivity.showDialog(progressDialog)
 
-        val collectedIds = ArrayList<Int>()
+        var collectedIds = IntArray(256)
+        var collectedSize = 0
+        fun addCollectedId(id: Int) {
+            if (collectedSize == collectedIds.size) {
+                collectedIds = collectedIds.copyOf(collectedIds.size * 2)
+            }
+            collectedIds[collectedSize++] = id
+        }
         val isBroadcastChannel = currentChat != null && ChatObject.isChannel(currentChat) && !currentChat.megagroup
 
         fun finishWithCount(deletedCount: Int) {
@@ -90,12 +97,20 @@ object FenixMessageCleanupHelper {
         }
 
         fun dispatchBatchedDeletes() {
-            if (cancelled.get() || collectedIds.isEmpty()) {
+            if (cancelled.get() || collectedSize == 0) {
                 finishWithCount(0)
                 return
             }
-            val uniqueIds = collectedIds.distinct()
-            val totalCount = uniqueIds.size
+            // Sort and deduplicate primitive ints in-place (0 boxed Integer allocations).
+            java.util.Arrays.sort(collectedIds, 0, collectedSize)
+            var uniqueCount = 0
+            for (i in 0 until collectedSize) {
+                val id = collectedIds[i]
+                if (uniqueCount == 0 || collectedIds[uniqueCount - 1] != id) {
+                    collectedIds[uniqueCount++] = id
+                }
+            }
+            val totalCount = uniqueCount
             val totalBatches = (totalCount + DELETE_BATCH_SIZE - 1) / DELETE_BATCH_SIZE
 
             fun sendBatch(batchIndex: Int) {
@@ -111,7 +126,7 @@ object FenixMessageCleanupHelper {
                 val end = minOf(start + DELETE_BATCH_SIZE, totalCount)
                 val batch = ArrayList<Int>(end - start)
                 for (i in start until end) {
-                    batch.add(uniqueIds[i])
+                    batch.add(collectedIds[i])
                 }
                 messagesController.deleteMessages(batch, null, encryptedChat, dialogId, topicId.toInt(), true, 0)
                 if (batchIndex + 1 < totalBatches) {
@@ -151,7 +166,7 @@ object FenixMessageCleanupHelper {
                     }
                     val isOwn = msg.out || (msg.from_id is TLRPC.TL_peerUser && msg.from_id.user_id == selfId)
                     if (isOwn && msg !is TLRPC.TL_messageService && msg.id > 0) {
-                        collectedIds.add(msg.id)
+                        addCollectedId(msg.id)
                     }
                 }
                 if (msgs.size < PAGE_LIMIT || minId <= 1 || minId == offsetId) {
@@ -186,7 +201,7 @@ object FenixMessageCleanupHelper {
                     return@sendRequest
                 }
                 if (error != null || response !is TLRPC.messages_Messages) {
-                    if (isBroadcastChannel && collectedIds.isEmpty() && (currentChat.creator || ChatObject.canUserDoAction(currentChat, ChatObject.ACTION_DELETE_MESSAGES))) {
+                    if (isBroadcastChannel && collectedSize == 0 && (currentChat.creator || ChatObject.canUserDoAction(currentChat, ChatObject.ACTION_DELETE_MESSAGES))) {
                         fetchChannelHistoryFallback(0)
                     } else {
                         dispatchBatchedDeletes()
@@ -195,7 +210,7 @@ object FenixMessageCleanupHelper {
                 }
                 val msgs = response.messages
                 if (msgs.isEmpty()) {
-                    if (isBroadcastChannel && collectedIds.isEmpty() && (currentChat.creator || ChatObject.canUserDoAction(currentChat, ChatObject.ACTION_DELETE_MESSAGES))) {
+                    if (isBroadcastChannel && collectedSize == 0 && (currentChat.creator || ChatObject.canUserDoAction(currentChat, ChatObject.ACTION_DELETE_MESSAGES))) {
                         fetchChannelHistoryFallback(0)
                     } else {
                         dispatchBatchedDeletes()
@@ -209,7 +224,7 @@ object FenixMessageCleanupHelper {
                         minId = msg.id
                     }
                     if (msg !is TLRPC.TL_messageService && msg.id > 0) {
-                        collectedIds.add(msg.id)
+                        addCollectedId(msg.id)
                     }
                 }
                 if (msgs.size < PAGE_LIMIT || minId <= 1 || minId == offsetId) {

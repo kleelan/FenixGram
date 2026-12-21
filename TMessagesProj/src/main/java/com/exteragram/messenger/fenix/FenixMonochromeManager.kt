@@ -45,24 +45,93 @@ object FenixMonochromeManager {
     private const val SURFACE_IN_BUBBLE = 1
     private const val SURFACE_OUT_BUBBLE = 2
 
-    private data class MonochromePalette(
-        val base: Int,
-        val link: Int,
-        val button: Int,
-        val secondaryTint: Int,
-        val profileBg1: Int,
-        val profileBg2: Int,
-        val profileAccent: Int,
-        val storyRing1: Int,
-        val storyRing2: Int,
-    )
+    private const val PAL_BASE = 0
+    private const val PAL_LINK = 1
+    private const val PAL_BUTTON = 2
+    private const val PAL_SECONDARY_TINT = 3
+    private const val PAL_PROFILE_BG_1 = 4
+    private const val PAL_PROFILE_BG_2 = 5
+    private const val PAL_PROFILE_ACCENT = 6
+    private const val PAL_STORY_RING_1 = 7
+    private const val PAL_STORY_RING_2 = 8
+
+    /**
+     * Thread-local O(1) open-addressed primitive cache for `transformColor` (0 locks, 0 allocations).
+     * Invalidated automatically whenever the `(version, theme, flags, customColor)` signature changes.
+     */
+    private class ColorCacheTable {
+        var signature: Long = Long.MIN_VALUE
+        var count: Int = 0
+        val keys = LongArray(1024)
+        val values = IntArray(1024)
+        val used = BooleanArray(1024)
+
+        fun reset(newSig: Long) {
+            signature = newSig
+            count = 0
+            java.util.Arrays.fill(used, false)
+        }
+
+        fun get(k: Long, fallbackSentinel: Int): Int {
+            var idx = (((k ushr 32) xor k).toInt() * -1640531527) ushr 22
+            while (used[idx]) {
+                if (keys[idx] == k) return values[idx]
+                idx = (idx + 1) and 1023
+            }
+            return fallbackSentinel
+        }
+
+        fun put(k: Long, v: Int) {
+            if (count >= 768) {
+                reset(signature)
+            }
+            var idx = (((k ushr 32) xor k).toInt() * -1640531527) ushr 22
+            while (used[idx]) {
+                if (keys[idx] == k) {
+                    values[idx] = v
+                    return
+                }
+                idx = (idx + 1) and 1023
+            }
+            used[idx] = true
+            keys[idx] = k
+            values[idx] = v
+            count++
+        }
+    }
+
+    private class StopScratch {
+        var s0 = 0
+        var s1 = 0
+        var s2 = 0
+        var s3 = 0
+        var count = 0
+    }
 
     @Volatile
     @JvmStatic
     var version: Int = 1
         private set
 
-    private val resolvingRaw = ThreadLocal<Boolean>()
+    private val resolvingDepth = object : ThreadLocal<IntArray>() {
+        override fun initialValue(): IntArray = IntArray(1)
+    }
+
+    private val colorCache = object : ThreadLocal<ColorCacheTable>() {
+        override fun initialValue(): ColorCacheTable = ColorCacheTable()
+    }
+
+    private val paletteScratch = object : ThreadLocal<IntArray>() {
+        override fun initialValue(): IntArray = IntArray(FenixNativeBridge.PALETTE_SIZE)
+    }
+
+    private val stopScratch = object : ThreadLocal<StopScratch>() {
+        override fun initialValue(): StopScratch = StopScratch()
+    }
+
+    private val hslScratch = object : ThreadLocal<FloatArray>() {
+        override fun initialValue(): FloatArray = FloatArray(3)
+    }
 
     @Volatile
     private var keyMap: SparseIntArray? = null
@@ -358,22 +427,22 @@ object FenixMonochromeManager {
     }
 
     private fun getRawColorSafe(key: Int, provider: Theme.ResourcesProvider?): Int {
-        val wasResolving = resolvingRaw.get() == true
-        resolvingRaw.set(true)
+        val depth = resolvingDepth.get()!!
+        depth[0]++
         return try {
             Theme.getColorRawWithoutMonochrome(key, provider)
         } finally {
-            resolvingRaw.set(wasResolving)
+            depth[0]--
         }
     }
 
     private fun getCompactOutBubbleColorSafe(provider: Theme.ResourcesProvider?): Int {
-        val wasResolving = resolvingRaw.get() == true
-        resolvingRaw.set(true)
+        val depth = resolvingDepth.get()!!
+        depth[0]++
         return try {
             Theme.getCompactOutBubbleColor(provider)
         } finally {
-            resolvingRaw.set(wasResolving)
+            depth[0]--
         }
     }
 
@@ -382,7 +451,7 @@ object FenixMonochromeManager {
     }
 
     private fun adaptLightness(baseColor: Int, minL: Float, maxL: Float): Int {
-        val hsl = FloatArray(3)
+        val hsl = hslScratch.get()!!
         ColorUtils.colorToHSL(ColorUtils.setAlphaComponent(baseColor, 255), hsl)
         hsl[2] = hsl[2].coerceIn(minL, maxL)
         return ColorUtils.HSLToColor(hsl)
@@ -392,341 +461,186 @@ object FenixMonochromeManager {
         return resourcesProvider?.isDark ?: Theme.isCurrentThemeDark()
     }
 
-    private fun buildCustomPalette(customColor: Int, isDark: Boolean): MonochromePalette {
-        val base = ColorUtils.setAlphaComponent(customColor, 255)
-        return if (isDark) {
-            MonochromePalette(
-                base = base,
-                link = adaptLightness(base, 0.64f, 0.88f),
-                button = adaptLightness(base, 0.36f, 0.78f),
-                secondaryTint = adaptLightness(base, 0.56f, 0.76f),
-                profileBg1 = adaptLightness(base, 0.20f, 0.34f),
-                profileBg2 = adaptLightness(base, 0.12f, 0.24f),
-                profileAccent = adaptLightness(base, 0.52f, 0.84f),
-                storyRing1 = adaptLightness(base, 0.62f, 0.86f),
-                storyRing2 = adaptLightness(base, 0.44f, 0.68f),
-            )
-        } else {
-            MonochromePalette(
-                base = base,
-                link = adaptLightness(base, 0.25f, 0.48f),
-                button = adaptLightness(base, 0.28f, 0.54f),
-                secondaryTint = adaptLightness(base, 0.34f, 0.54f),
-                profileBg1 = adaptLightness(base, 0.48f, 0.64f),
-                profileBg2 = adaptLightness(base, 0.38f, 0.54f),
-                profileAccent = adaptLightness(base, 0.26f, 0.56f),
-                storyRing1 = adaptLightness(base, 0.32f, 0.56f),
-                storyRing2 = adaptLightness(base, 0.22f, 0.44f),
-            )
-        }
+    private fun fillPaletteArray(
+        out: IntArray,
+        base: Int,
+        link: Int,
+        button: Int,
+        secondaryTint: Int,
+        profileBg1: Int,
+        profileBg2: Int,
+        profileAccent: Int,
+        storyRing1: Int,
+        storyRing2: Int,
+    ): IntArray {
+        out[PAL_BASE] = base
+        out[PAL_LINK] = link
+        out[PAL_BUTTON] = button
+        out[PAL_SECONDARY_TINT] = secondaryTint
+        out[PAL_PROFILE_BG_1] = profileBg1
+        out[PAL_PROFILE_BG_2] = profileBg2
+        out[PAL_PROFILE_ACCENT] = profileAccent
+        out[PAL_STORY_RING_1] = storyRing1
+        out[PAL_STORY_RING_2] = storyRing2
+        return out
     }
 
-    private fun buildAdaptiveFallbackPalette(provider: Theme.ResourcesProvider?, isDark: Boolean): MonochromePalette {
-        val fallbackBg = if (isDark) 0xFF18191D.toInt() else 0xFFFFFFFF.toInt()
-        val appBg = opaqueOrFallback(getRawColorSafe(Theme.key_windowBackgroundWhite, provider), fallbackBg)
-        val darkSurface = ColorUtils.calculateLuminance(appBg) < 0.42
-        val hsl = FloatArray(3)
-        ColorUtils.colorToHSL(appBg, hsl)
-        hsl[1] = hsl[1].coerceAtMost(0.12f)
-        fun tone(lightness: Float): Int {
-            hsl[2] = lightness.coerceIn(0f, 1f)
-            return ColorUtils.HSLToColor(hsl)
-        }
-        return if (darkSurface) {
-            MonochromePalette(
-                base = tone(0.76f),
-                link = tone(0.84f),
-                button = tone(0.66f),
-                secondaryTint = tone(0.64f),
-                profileBg1 = tone(0.26f),
-                profileBg2 = tone(0.18f),
-                profileAccent = tone(0.78f),
-                storyRing1 = tone(0.84f),
-                storyRing2 = tone(0.62f),
-            )
-        } else {
-            MonochromePalette(
-                base = tone(0.38f),
-                link = tone(0.24f),
-                button = tone(0.32f),
-                secondaryTint = tone(0.42f),
-                profileBg1 = tone(0.46f),
-                profileBg2 = tone(0.36f),
-                profileAccent = tone(0.28f),
-                storyRing1 = tone(0.34f),
-                storyRing2 = tone(0.22f),
-            )
-        }
-    }
-
-    private fun resolvePalette(
+    private fun resolvePaletteInto(
+        out: IntArray,
         provider: Theme.ResourcesProvider? = null,
         isDarkOverride: Boolean? = null,
-    ): MonochromePalette {
+    ): IntArray {
         val isDark = isDarkOverride ?: isDarkContext(provider)
         if (FenixConfig.monochromeCustomColorEnabled) {
-            return buildCustomPalette(FenixConfig.monochromeCustomColor, isDark)
+            FenixNativeBridge.buildCustomPalette(FenixConfig.monochromeCustomColor, isDark, out)
+            return out
         }
 
         val activeTheme = Theme.getActiveTheme()
         val themeName = activeTheme?.name
         if (provider == null || activeTheme == null || activeTheme.isDark == isDark) {
             when (themeName) {
-                "Blue" -> return MonochromePalette(
-                    base = 0xFF5A6572.toInt(),
-                    link = 0xFF3E4A59.toInt(),
-                    button = 0xFF4F5B69.toInt(),
-                    secondaryTint = 0xFF6B7683.toInt(),
-                    profileBg1 = 0xFF6A7786.toInt(),
-                    profileBg2 = 0xFF54606E.toInt(),
-                    profileAccent = 0xFF465260.toInt(),
-                    storyRing1 = 0xFF586574.toInt(),
-                    storyRing2 = 0xFF3D4754.toInt(),
+                "Blue" -> return fillPaletteArray(
+                    out,
+                    0xFF5A6572.toInt(), 0xFF3E4A59.toInt(), 0xFF4F5B69.toInt(),
+                    0xFF6B7683.toInt(), 0xFF6A7786.toInt(), 0xFF54606E.toInt(),
+                    0xFF465260.toInt(), 0xFF586574.toInt(), 0xFF3D4754.toInt(),
                 )
-                "Day" -> return MonochromePalette(
-                    base = 0xFF52525B.toInt(),
-                    link = 0xFF27272A.toInt(),
-                    button = 0xFF3F3F46.toInt(),
-                    secondaryTint = 0xFF71717A.toInt(),
-                    profileBg1 = 0xFF71717A.toInt(),
-                    profileBg2 = 0xFF52525B.toInt(),
-                    profileAccent = 0xFF3F3F46.toInt(),
-                    storyRing1 = 0xFF52525B.toInt(),
-                    storyRing2 = 0xFF27272A.toInt(),
+                "Day" -> return fillPaletteArray(
+                    out,
+                    0xFF52525B.toInt(), 0xFF27272A.toInt(), 0xFF3F3F46.toInt(),
+                    0xFF71717A.toInt(), 0xFF71717A.toInt(), 0xFF52525B.toInt(),
+                    0xFF3F3F46.toInt(), 0xFF52525B.toInt(), 0xFF27272A.toInt(),
                 )
-                "Arctic Blue" -> return MonochromePalette(
-                    base = 0xFF546472.toInt(),
-                    link = 0xFF344350.toInt(),
-                    button = 0xFF465664.toInt(),
-                    secondaryTint = 0xFF687785.toInt(),
-                    profileBg1 = 0xFF647585.toInt(),
-                    profileBg2 = 0xFF4C5D6C.toInt(),
-                    profileAccent = 0xFF3E4E5C.toInt(),
-                    storyRing1 = 0xFF526373.toInt(),
-                    storyRing2 = 0xFF364553.toInt(),
+                "Arctic Blue" -> return fillPaletteArray(
+                    out,
+                    0xFF546472.toInt(), 0xFF344350.toInt(), 0xFF465664.toInt(),
+                    0xFF687785.toInt(), 0xFF647585.toInt(), 0xFF4C5D6C.toInt(),
+                    0xFF3E4E5C.toInt(), 0xFF526373.toInt(), 0xFF364553.toInt(),
                 )
-                "Dark Blue" -> return MonochromePalette(
-                    base = 0xFFB4C2D0.toInt(),
-                    link = 0xFFC8D5E2.toInt(),
-                    button = 0xFF8FA2B5.toInt(),
-                    secondaryTint = 0xFF8C9EB0.toInt(),
-                    profileBg1 = 0xFF364554.toInt(),
-                    profileBg2 = 0xFF263340.toInt(),
-                    profileAccent = 0xFFB8C7D6.toInt(),
-                    storyRing1 = 0xFFC8D5E2.toInt(),
-                    storyRing2 = 0xFF8FA2B5.toInt(),
+                "Dark Blue" -> return fillPaletteArray(
+                    out,
+                    0xFFB4C2D0.toInt(), 0xFFC8D5E2.toInt(), 0xFF8FA2B5.toInt(),
+                    0xFF8C9EB0.toInt(), 0xFF364554.toInt(), 0xFF263340.toInt(),
+                    0xFFB8C7D6.toInt(), 0xFFC8D5E2.toInt(), 0xFF8FA2B5.toInt(),
                 )
-                "Night" -> return MonochromePalette(
-                    base = 0xFFD4D4D8.toInt(),
-                    link = 0xFFE4E4E7.toInt(),
-                    button = 0xFFA1A1AA.toInt(),
-                    secondaryTint = 0xFF9CA3AF.toInt(),
-                    profileBg1 = 0xFF3F3F46.toInt(),
-                    profileBg2 = 0xFF27272A.toInt(),
-                    profileAccent = 0xFFD4D4D8.toInt(),
-                    storyRing1 = 0xFFE4E4E7.toInt(),
-                    storyRing2 = 0xFFA1A1AA.toInt(),
+                "Night" -> return fillPaletteArray(
+                    out,
+                    0xFFD4D4D8.toInt(), 0xFFE4E4E7.toInt(), 0xFFA1A1AA.toInt(),
+                    0xFF9CA3AF.toInt(), 0xFF3F3F46.toInt(), 0xFF27272A.toInt(),
+                    0xFFD4D4D8.toInt(), 0xFFE4E4E7.toInt(), 0xFFA1A1AA.toInt(),
                 )
                 "Monet Light" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    return MonochromePalette(
-                        base = MonetUtils.getColor("n2_700"),
-                        link = MonetUtils.getColor("n1_800"),
-                        button = MonetUtils.getColor("n2_700"),
-                        secondaryTint = MonetUtils.getColor("n2_600"),
-                        profileBg1 = MonetUtils.getColor("n2_500"),
-                        profileBg2 = MonetUtils.getColor("n2_600"),
-                        profileAccent = MonetUtils.getColor("n1_700"),
-                        storyRing1 = MonetUtils.getColor("n2_600"),
-                        storyRing2 = MonetUtils.getColor("n1_800"),
+                    return fillPaletteArray(
+                        out,
+                        MonetUtils.getColor("n2_700"), MonetUtils.getColor("n1_800"), MonetUtils.getColor("n2_700"),
+                        MonetUtils.getColor("n2_600"), MonetUtils.getColor("n2_500"), MonetUtils.getColor("n2_600"),
+                        MonetUtils.getColor("n1_700"), MonetUtils.getColor("n2_600"), MonetUtils.getColor("n1_800"),
                     )
                 }
                 "Monet Dark" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    return MonochromePalette(
-                        base = MonetUtils.getColor("n2_200"),
-                        link = MonetUtils.getColor("n1_100"),
-                        button = MonetUtils.getColor("n2_300"),
-                        secondaryTint = MonetUtils.getColor("n2_300"),
-                        profileBg1 = MonetUtils.getColor("n2_800"),
-                        profileBg2 = MonetUtils.getColor("n1_800"),
-                        profileAccent = MonetUtils.getColor("n1_200"),
-                        storyRing1 = MonetUtils.getColor("n1_200"),
-                        storyRing2 = MonetUtils.getColor("n2_400"),
+                    return fillPaletteArray(
+                        out,
+                        MonetUtils.getColor("n2_200"), MonetUtils.getColor("n1_100"), MonetUtils.getColor("n2_300"),
+                        MonetUtils.getColor("n2_300"), MonetUtils.getColor("n2_800"), MonetUtils.getColor("n1_800"),
+                        MonetUtils.getColor("n1_200"), MonetUtils.getColor("n1_200"), MonetUtils.getColor("n2_400"),
                     )
                 }
                 "Monet Black" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    return MonochromePalette(
-                        base = MonetUtils.getColor("n1_100"),
-                        link = MonetUtils.getColor("n1_50"),
-                        button = MonetUtils.getColor("n2_200"),
-                        secondaryTint = MonetUtils.getColor("n2_300"),
-                        profileBg1 = MonetUtils.getColor("n1_800"),
-                        profileBg2 = MonetUtils.getColor("n1_900"),
-                        profileAccent = MonetUtils.getColor("n1_100"),
-                        storyRing1 = MonetUtils.getColor("n1_100"),
-                        storyRing2 = MonetUtils.getColor("n2_300"),
+                    return fillPaletteArray(
+                        out,
+                        MonetUtils.getColor("n1_100"), MonetUtils.getColor("n1_50"), MonetUtils.getColor("n2_200"),
+                        MonetUtils.getColor("n2_300"), MonetUtils.getColor("n1_800"), MonetUtils.getColor("n1_900"),
+                        MonetUtils.getColor("n1_100"), MonetUtils.getColor("n1_100"), MonetUtils.getColor("n2_300"),
                     )
                 }
             }
         }
-        return buildAdaptiveFallbackPalette(provider, isDark)
+
+        val fallbackBg = if (isDark) 0xFF18191D.toInt() else 0xFFFFFFFF.toInt()
+        val appBg = opaqueOrFallback(getRawColorSafe(Theme.key_windowBackgroundWhite, provider), fallbackBg)
+        FenixNativeBridge.buildAdaptivePalette(appBg, out)
+        return out
     }
 
-    private fun resolveSurfaceStops(
+    private fun resolveSurfaceStopsInto(
+        stops: StopScratch,
         surface: Int,
         selected: Boolean,
         provider: Theme.ResourcesProvider?,
-    ): IntArray {
+    ) {
         val fallbackBg = if (isDarkContext(provider)) 0xFF18191D.toInt() else 0xFFFFFFFF.toInt()
         val appBg = opaqueOrFallback(getRawColorSafe(Theme.key_windowBackgroundWhite, provider), fallbackBg)
-        return when (surface) {
+        when (surface) {
             SURFACE_IN_BUBBLE -> {
                 val primaryKey = if (selected) Theme.key_chat_inBubbleSelected else Theme.key_chat_inBubble
                 var raw = getRawColorSafe(primaryKey, provider)
                 if (Color.alpha(raw) == 0 && selected) {
                     raw = getRawColorSafe(Theme.key_chat_inBubble, provider)
                 }
-                intArrayOf(opaqueOrFallback(raw, appBg))
+                stops.s0 = opaqueOrFallback(raw, appBg)
+                stops.count = 1
             }
             SURFACE_OUT_BUBBLE -> {
                 val isCompact = provider?.isCompactMode == true || (provider == null && SharedConfig.compactMode)
                 if (isCompact) {
-                    return intArrayOf(opaqueOrFallback(getCompactOutBubbleColorSafe(provider), appBg))
+                    stops.s0 = opaqueOrFallback(getCompactOutBubbleColorSafe(provider), appBg)
+                    stops.count = 1
+                    return
                 }
                 val primaryKey = if (selected) Theme.key_chat_outBubbleSelected else Theme.key_chat_outBubble
                 var raw = getRawColorSafe(primaryKey, provider)
                 if (Color.alpha(raw) == 0 && selected) {
                     raw = getRawColorSafe(Theme.key_chat_outBubble, provider)
                 }
-                val baseBubble = opaqueOrFallback(raw, appBg)
+                stops.s0 = opaqueOrFallback(raw, appBg)
+                var cnt = 1
                 val g1 = getRawColorSafe(Theme.key_chat_outBubbleGradient1, provider)
                 if (g1 != 0 && Color.alpha(g1) > 0) {
-                    val stops = ArrayList<Int>(4)
-                    stops.add(baseBubble)
-                    stops.add(ColorUtils.setAlphaComponent(g1, 255))
+                    stops.s1 = ColorUtils.setAlphaComponent(g1, 255)
+                    cnt = 2
                     val g2 = getRawColorSafe(Theme.key_chat_outBubbleGradient2, provider)
                     if (g2 != 0 && Color.alpha(g2) > 0) {
-                        stops.add(ColorUtils.setAlphaComponent(g2, 255))
+                        stops.s2 = ColorUtils.setAlphaComponent(g2, 255)
+                        cnt = 3
                     }
                     val g3 = getRawColorSafe(Theme.key_chat_outBubbleGradient3, provider)
                     if (g3 != 0 && Color.alpha(g3) > 0) {
-                        stops.add(ColorUtils.setAlphaComponent(g3, 255))
+                        if (cnt == 2) stops.s2 = ColorUtils.setAlphaComponent(g3, 255)
+                        else stops.s3 = ColorUtils.setAlphaComponent(g3, 255)
+                        cnt++
                     }
-                    stops.toIntArray()
-                } else {
-                    intArrayOf(baseBubble)
                 }
+                stops.count = cnt
             }
-            else -> intArrayOf(appBg)
-        }
-    }
-
-    private fun minContrastWithAlpha(rgb: Int, alpha: Int, surfaceStops: IntArray): Double {
-        val color = ColorUtils.setAlphaComponent(rgb, alpha.coerceIn(0, 255))
-        var minC = Double.MAX_VALUE
-        for (bg in surfaceStops) {
-            val composited = if (alpha >= 255) color else ColorUtils.compositeColors(color, bg)
-            val c = ColorUtils.calculateContrast(composited, bg)
-            if (c < minC) {
-                minC = c
+            else -> {
+                stops.s0 = appBg
+                stops.count = 1
             }
         }
-        return if (minC == Double.MAX_VALUE) 1.0 else minC
     }
 
     private fun ensureContrast(
         rgbCandidate: Int,
         alpha: Int,
-        surfaceStops: IntArray,
-        minContrast: Double,
+        stops: StopScratch,
+        minContrastMilli: Int,
     ): Int {
-        val clampedAlpha = alpha.coerceIn(1, 255)
-        if (minContrastWithAlpha(rgbCandidate, clampedAlpha, surfaceStops) >= minContrast) {
-            return ColorUtils.setAlphaComponent(rgbCandidate, clampedAlpha)
-        }
-
-        var lumSum = 0.0
-        for (bg in surfaceStops) {
-            lumSum += ColorUtils.calculateLuminance(bg)
-        }
-        val avgLum = if (surfaceStops.isNotEmpty()) lumSum / surfaceStops.size else 0.0
-        val lighten = avgLum < 0.42
-
-        val hsl = FloatArray(3)
-        ColorUtils.colorToHSL(ColorUtils.setAlphaComponent(rgbCandidate, 255), hsl)
-        if (lighten && hsl[2] > 0.88f) {
-            hsl[1] = hsl[1].coerceAtMost(0.25f)
-        } else if (!lighten && hsl[2] < 0.12f) {
-            hsl[1] = hsl[1].coerceAtMost(0.25f)
-        }
-
-        val startL = hsl[2]
-        val extremeL = if (lighten) 0.97f else 0.06f
-
-        fun colorAtLightness(lightness: Float): Int {
-            val arr = floatArrayOf(hsl[0], hsl[1], lightness.coerceIn(0f, 1f))
-            if ((lighten && lightness > 0.88f) || (!lighten && lightness < 0.12f)) {
-                arr[1] = arr[1].coerceAtMost(0.25f)
-            }
-            return ColorUtils.HSLToColor(arr)
-        }
-
-        fun solveLightness(a: Int): Int? {
-            if (minContrastWithAlpha(colorAtLightness(startL), a, surfaceStops) >= minContrast) {
-                return colorAtLightness(startL)
-            }
-            if (minContrastWithAlpha(colorAtLightness(extremeL), a, surfaceStops) < minContrast) {
-                return null
-            }
-            var lo = if (lighten) startL else extremeL
-            var hi = if (lighten) extremeL else startL
-            for (i in 0 until 12) {
-                val mid = (lo + hi) * 0.5f
-                val ok = minContrastWithAlpha(colorAtLightness(mid), a, surfaceStops) >= minContrast
-                if (lighten) {
-                    if (ok) hi = mid else lo = mid
-                } else {
-                    if (ok) lo = mid else hi = mid
-                }
-            }
-            return colorAtLightness(if (lighten) hi else lo)
-        }
-
-        solveLightness(clampedAlpha)?.let {
-            return ColorUtils.setAlphaComponent(it, clampedAlpha)
-        }
-
-        // Alpha was too translucent to reach minContrast even at extreme lightness; raise alpha first
-        // and then re-solve lightness so we keep a balanced tint instead of jumping straight to white/black.
-        val extremeColor = colorAtLightness(extremeL)
-        if (clampedAlpha < 255 && minContrastWithAlpha(extremeColor, 255, surfaceStops) >= minContrast) {
-            var loA = clampedAlpha
-            var hiA = 255
-            while (loA < hiA) {
-                val midA = (loA + hiA) ushr 1
-                if (minContrastWithAlpha(extremeColor, midA, surfaceStops) >= minContrast) {
-                    hiA = midA
-                } else {
-                    loA = midA + 1
-                }
-            }
-            val effectiveAlpha = hiA.coerceIn(clampedAlpha, 255)
-            val resolved = solveLightness(effectiveAlpha) ?: extremeColor
-            return ColorUtils.setAlphaComponent(resolved, effectiveAlpha)
-        }
-
-        // Multi-stop gradient spanning both bright and dark colors: pick whichever extreme maximizes worst-case contrast.
-        val fallbackAlpha = clampedAlpha.coerceAtLeast(235)
-        val lightExtreme = colorAtLightness(0.96f)
-        val darkExtreme = colorAtLightness(0.08f)
-        val lightContrast = minContrastWithAlpha(lightExtreme, fallbackAlpha, surfaceStops)
-        val darkContrast = minContrastWithAlpha(darkExtreme, fallbackAlpha, surfaceStops)
-        val best = if (lightContrast >= darkContrast) lightExtreme else darkExtreme
-        return ColorUtils.setAlphaComponent(best, fallbackAlpha)
+        return FenixNativeBridge.ensureContrast(
+            rgbCandidate,
+            alpha,
+            stops.s0,
+            stops.s1,
+            stops.s2,
+            stops.s3,
+            stops.count,
+            minContrastMilli,
+        )
     }
 
     @JvmStatic
     fun resolveBaseColor(resourcesProvider: Theme.ResourcesProvider? = null): Int {
-        return resolvePalette(resourcesProvider).base
+        return resolvePaletteInto(paletteScratch.get()!!, resourcesProvider)[PAL_BASE]
     }
 
     @JvmStatic
@@ -757,17 +671,17 @@ object FenixMonochromeManager {
 
     @JvmStatic
     fun getProfileBgColor1(isDark: Boolean): Int {
-        return resolvePalette(isDarkOverride = isDark).profileBg1
+        return resolvePaletteInto(paletteScratch.get()!!, isDarkOverride = isDark)[PAL_PROFILE_BG_1]
     }
 
     @JvmStatic
     fun getProfileBgColor2(isDark: Boolean): Int {
-        return resolvePalette(isDarkOverride = isDark).profileBg2
+        return resolvePaletteInto(paletteScratch.get()!!, isDarkOverride = isDark)[PAL_PROFILE_BG_2]
     }
 
     @JvmStatic
     fun getProfileAccentColor(isDark: Boolean, slotIndex: Int): Int {
-        val base = resolvePalette(isDarkOverride = isDark).profileAccent
+        val base = resolvePaletteInto(paletteScratch.get()!!, isDarkOverride = isDark)[PAL_PROFILE_ACCENT]
         val shift = when (slotIndex.coerceIn(0, 5)) {
             0 -> 0.0f
             1 -> 0.08f
@@ -778,7 +692,7 @@ object FenixMonochromeManager {
         }
         val minL = if (isDark) 0.52f else 0.26f
         val maxL = if (isDark) 0.84f else 0.56f
-        val hsl = FloatArray(3)
+        val hsl = hslScratch.get()!!
         ColorUtils.colorToHSL(ColorUtils.setAlphaComponent(base, 255), hsl)
         hsl[2] = (hsl[2] + shift).coerceIn(minL, maxL)
         return ColorUtils.HSLToColor(hsl)
@@ -786,23 +700,66 @@ object FenixMonochromeManager {
 
     @JvmStatic
     fun getStoryRingColor1(isDark: Boolean): Int {
-        return resolvePalette(isDarkOverride = isDark).storyRing1
+        return resolvePaletteInto(paletteScratch.get()!!, isDarkOverride = isDark)[PAL_STORY_RING_1]
     }
 
     @JvmStatic
     fun getStoryRingColor2(isDark: Boolean): Int {
-        return resolvePalette(isDarkOverride = isDark).storyRing2
+        return resolvePaletteInto(paletteScratch.get()!!, isDarkOverride = isDark)[PAL_STORY_RING_2]
+    }
+
+    private fun computeDefaultSignature(): Long {
+        val activeTheme = Theme.getActiveTheme()
+        val themeHash = activeTheme?.name?.hashCode() ?: 0
+        var flags = 0
+        if (Theme.isCurrentThemeDark()) flags = flags or 1
+        if (SharedConfig.compactMode) flags = flags or 2
+        if (FenixConfig.monochromeCustomColorEnabled) flags = flags or 4
+        if (FenixConfig.monochromeLinks) flags = flags or 8
+        if (FenixConfig.monochromeButtons) flags = flags or 16
+        if (FenixConfig.monochromeSecondaryText) flags = flags or 32
+        if (FenixConfig.monochromeProfileBackground) flags = flags or 64
+        if (FenixConfig.monochromeProfileAccent) flags = flags or 128
+        if (FenixConfig.monochromeStoryRings) flags = flags or 256
+        if (FenixConfig.monochromeOtherAccents) flags = flags or 512
+        val lo = (version * 31 + flags) xor (themeHash * 16777619)
+        val hi = if (FenixConfig.monochromeCustomColorEnabled) FenixConfig.monochromeCustomColor else 0
+        return (hi.toLong() shl 32) or (lo.toLong() and 0xFFFF_FFFFL)
     }
 
     @JvmStatic
     fun transformColor(key: Int, originalColor: Int, provider: Theme.ResourcesProvider?): Int {
-        if (!FenixConfig.monochromeUi || resolvingRaw.get() == true) {
+        if (!FenixConfig.monochromeUi || resolvingDepth.get()!![0] > 0) {
             return originalColor
         }
         val cat = getKeyMap().get(key, CAT_NONE)
         if (cat == CAT_NONE) {
             return originalColor
         }
+        val alpha = Color.alpha(originalColor)
+        if (alpha == 0) {
+            return originalColor
+        }
+
+        // Fast O(1) lock-free thread-local cache path for default theme calls.
+        val cacheKey = (key.toLong() shl 32) or (originalColor.toLong() and 0xFFFF_FFFFL)
+        val table = if (provider == null) {
+            val t = colorCache.get()!!
+            val sig = computeDefaultSignature()
+            if (t.signature != sig) {
+                t.reset(sig)
+            } else {
+                val sentinel = originalColor xor Int.MIN_VALUE
+                val cached = t.get(cacheKey, sentinel)
+                if (cached != sentinel) {
+                    return cached
+                }
+            }
+            t
+        } else {
+            null
+        }
+
         val enabled = when (cat) {
             CAT_LINKS, CAT_LINKS_ALPHA -> FenixConfig.monochromeLinks
             CAT_BUTTONS -> FenixConfig.monochromeButtons
@@ -815,36 +772,33 @@ object FenixMonochromeManager {
             else -> false
         }
         if (!enabled) {
-            return originalColor
-        }
-
-        val alpha = Color.alpha(originalColor)
-        if (alpha == 0) {
+            table?.put(cacheKey, originalColor)
             return originalColor
         }
 
         val surface = getSurface(key)
         val isBubble = surface == SURFACE_IN_BUBBLE || surface == SURFACE_OUT_BUBBLE
-        val palette = resolvePalette(provider)
+        val palette = resolvePaletteInto(paletteScratch.get()!!, provider)
+        val stops = stopScratch.get()!!
 
-        return when (cat) {
+        val resolved = when (cat) {
             CAT_LINKS -> {
-                val stops = resolveSurfaceStops(surface, isSelectedBubbleKey(key), provider)
-                ensureContrast(palette.link, alpha, stops, if (isBubble) 4.5 else 4.2)
+                resolveSurfaceStopsInto(stops, surface, isSelectedBubbleKey(key), provider)
+                ensureContrast(palette[PAL_LINK], alpha, stops, if (isBubble) 4500 else 4200)
             }
             CAT_LINKS_ALPHA -> {
-                val stops = resolveSurfaceStops(surface, isSelectedBubbleKey(key), provider)
-                val linkRgb = ensureContrast(palette.link, 255, stops, if (isBubble) 4.5 else 4.2)
+                resolveSurfaceStopsInto(stops, surface, isSelectedBubbleKey(key), provider)
+                val linkRgb = ensureContrast(palette[PAL_LINK], 255, stops, if (isBubble) 4500 else 4200)
                 val targetAlpha = if (isBubble) alpha.coerceIn(36, 72) else alpha.coerceAtMost(72)
                 ColorUtils.setAlphaComponent(linkRgb, targetAlpha)
             }
             CAT_BUTTONS -> {
-                val stops = resolveSurfaceStops(surface, isSelectedBubbleKey(key), provider)
-                ensureContrast(palette.button, alpha, stops, 3.0)
+                resolveSurfaceStopsInto(stops, surface, isSelectedBubbleKey(key), provider)
+                ensureContrast(palette[PAL_BUTTON], alpha, stops, 3000)
             }
             CAT_ON_BUTTON -> {
                 if (key == Theme.key_chats_unreadCounterText || FenixConfig.monochromeButtons) {
-                    ColorUtils.setAlphaComponent(getOnButtonColor(palette.button), alpha)
+                    ColorUtils.setAlphaComponent(getOnButtonColor(palette[PAL_BUTTON]), alpha)
                 } else {
                     originalColor
                 }
@@ -852,22 +806,26 @@ object FenixMonochromeManager {
             CAT_SECONDARY_TEXT -> {
                 val blended = ColorUtils.blendARGB(
                     ColorUtils.setAlphaComponent(originalColor, 255),
-                    ColorUtils.setAlphaComponent(palette.secondaryTint, 255),
+                    ColorUtils.setAlphaComponent(palette[PAL_SECONDARY_TINT], 255),
                     0.42f,
                 )
-                val stops = resolveSurfaceStops(surface, isSelectedBubbleKey(key), provider)
-                ensureContrast(blended, alpha, stops, if (isBubble) 3.8 else 3.6)
+                resolveSurfaceStopsInto(stops, surface, isSelectedBubbleKey(key), provider)
+                ensureContrast(blended, alpha, stops, if (isBubble) 3800 else 3600)
             }
             CAT_PROFILE_BG -> {
-                val bg = if (key == Theme.key_avatar_backgroundActionBarBlue) palette.profileBg2 else palette.profileBg1
+                val bg = if (key == Theme.key_avatar_backgroundActionBarBlue) {
+                    palette[PAL_PROFILE_BG_2]
+                } else {
+                    palette[PAL_PROFILE_BG_1]
+                }
                 ColorUtils.setAlphaComponent(bg, alpha)
             }
             CAT_PROFILE_ACCENT -> {
                 if (isBubble) {
-                    val stops = resolveSurfaceStops(surface, isSelectedBubbleKey(key), provider)
-                    ensureContrast(palette.profileAccent, alpha, stops, 4.5)
+                    resolveSurfaceStopsInto(stops, surface, isSelectedBubbleKey(key), provider)
+                    ensureContrast(palette[PAL_PROFILE_ACCENT], alpha, stops, 4500)
                 } else {
-                    ColorUtils.setAlphaComponent(palette.profileAccent, alpha)
+                    ColorUtils.setAlphaComponent(palette[PAL_PROFILE_ACCENT], alpha)
                 }
             }
             CAT_STORY_RINGS -> {
@@ -876,9 +834,9 @@ object FenixMonochromeManager {
                     key == Theme.key_stories_circle_closeFriends2 ||
                     key == Theme.key_stories_circle_live2
                 ) {
-                    palette.storyRing2
+                    palette[PAL_STORY_RING_2]
                 } else {
-                    palette.storyRing1
+                    palette[PAL_STORY_RING_1]
                 }
                 ColorUtils.setAlphaComponent(ring, alpha)
             }
@@ -887,11 +845,14 @@ object FenixMonochromeManager {
                     key == Theme.key_chat_outSentCheckRead ||
                     key == Theme.key_chat_outSentCheckReadSelected ||
                     key == Theme.key_chat_compact_outCheck
-                val candidate = if (isReadCheckOrLinkLike) palette.link else palette.button
-                val stops = resolveSurfaceStops(surface, isSelectedBubbleKey(key), provider)
-                ensureContrast(candidate, alpha, stops, if (isBubble) 4.5 else 3.0)
+                val candidate = if (isReadCheckOrLinkLike) palette[PAL_LINK] else palette[PAL_BUTTON]
+                resolveSurfaceStopsInto(stops, surface, isSelectedBubbleKey(key), provider)
+                ensureContrast(candidate, alpha, stops, if (isBubble) 4500 else 3000)
             }
             else -> originalColor
         }
+
+        table?.put(cacheKey, resolved)
+        return resolved
     }
 }

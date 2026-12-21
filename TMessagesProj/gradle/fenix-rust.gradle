@@ -1,0 +1,80 @@
+import javax.inject.Inject
+
+/**
+ * Gradle integration that builds and stages `rust-jni` staticlibs automatically
+ * before CMake configures or builds `libtmessages.49.so`.
+ */
+@CacheableTask
+abstract class BuildRustJniTask extends DefaultTask {
+    @Inject
+    abstract ExecOperations getExecOperations()
+
+    @Input
+    abstract ListProperty<String> getAbis()
+
+    @Input
+    abstract Property<String> getNdkPath()
+
+    @InputFile
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract RegularFileProperty getBuildScript()
+
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getRustSources()
+
+    @OutputFiles
+    abstract ConfigurableFileCollection getOutputArchives()
+
+    @TaskAction
+    void buildRust() {
+        def python = System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("windows")
+                ? "python"
+                : "python3"
+        def command = [
+                python,
+                buildScript.get().asFile.absolutePath,
+                "--abis", abis.get().join(","),
+                "--ndk", ndkPath.get()
+        ]
+        execOperations.exec { it.commandLine(command) }
+    }
+}
+
+def rustJniRoot = rootProject.file("rust-jni")
+def rustBuildScript = new File(rustJniRoot, "android/build_android.py")
+def rustInputs = fileTree(rustJniRoot) {
+    include "Cargo.toml", "rust-toolchain.toml", "crates/**"
+    exclude "**/target/**"
+}
+
+def requestedVariantAbis = [
+        Armv7: ["armeabi-v7a"],
+        X86  : ["x86"],
+        Arm64: ["arm64-v8a"],
+        X64  : ["x86_64"],
+        Afat : ["armeabi-v7a", "arm64-v8a"],
+        Beta : ["armeabi-v7a", "arm64-v8a"],
+]
+
+def resolveRustTaskForCmake = { String taskName ->
+    def matched = requestedVariantAbis.find { key, _ -> taskName.contains(key) }
+    return matched ?: new MapEntry("All", ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"])
+}
+
+tasks.matching { it.name.startsWith("configureCMake") || it.name.startsWith("buildCMake") }.configureEach { cmakeTask ->
+    def entry = resolveRustTaskForCmake(cmakeTask.name)
+    def rustTaskName = "buildRustJni${entry.key}"
+    def rustTask = tasks.findByName(rustTaskName) ?: tasks.register(rustTaskName, BuildRustJniTask) {
+        group = "build"
+        description = "Builds Rust JNI staticlibs (${entry.value.join(', ')})."
+        abis.set(entry.value)
+        ndkPath.set(android.ndkDirectory.absolutePath)
+        buildScript.set(rustBuildScript)
+        rustSources.from(rustInputs)
+        outputArchives.from(entry.value.collect { abi ->
+            new File(rustJniRoot, "android/prebuilt/${abi}/libtmessages.a")
+        })
+    }
+    cmakeTask.dependsOn(rustTask)
+}

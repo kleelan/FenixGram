@@ -5,7 +5,7 @@
 //! which implements IGE step-by-step on top of OpenSSL's AES-256-ECB block
 //! primitive (OpenSSL has no IGE mode).
 
-use tmessages::crypto::pbkdf2_hmac_sha512;
+use tmessages::crypto::{pbkdf2_hmac_sha512, pbkdf2_hmac_sha512_into};
 use tmessages::{cbc_decrypt, cbc_encrypt, ctr128, ctr_seek, ige_decrypt, ige_encrypt};
 
 const KEY: &str = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
@@ -53,29 +53,86 @@ fn cbc_decrypt_roundtrips_openssl_ciphertext() {
 #[test]
 fn ige_matches_independent_oracle() {
     let key = h(KEY);
-    let iv = h(IV32);
+    let mut enc_iv = h(IV32);
     let mut buf = h(PT);
-    ige_encrypt(&key, &iv, &mut buf).unwrap();
+    ige_encrypt(&key, &mut enc_iv, &mut buf).unwrap();
     let expected =
         "8801bbc631dad4d3db8fda636f89ea51e72561029d2ad12648f84402895a7afa5652aa144a3f2e4d2acda4a58b3ba965";
     assert_eq!(hex::encode(&buf), expected);
+    // OpenSSL AES_ige_encrypt updates IV to (last_ciphertext_block, last_plaintext_block).
+    assert_eq!(&enc_iv[..16], &buf[buf.len() - 16..]);
+    let pt = h(PT);
+    assert_eq!(&enc_iv[16..], &pt[pt.len() - 16..]);
 
     // And decrypting the oracle ciphertext recovers the plaintext.
+    let mut dec_iv = h(IV32);
     let mut back = h(expected);
-    ige_decrypt(&key, &iv, &mut back).unwrap();
+    ige_decrypt(&key, &mut dec_iv, &mut back).unwrap();
     assert_eq!(hex::encode(&back), PT);
+    let ct = h(expected);
+    assert_eq!(&dec_iv[..16], &ct[ct.len() - 16..]);
+    assert_eq!(&dec_iv[16..], &back[back.len() - 16..]);
+}
+
+#[test]
+fn ige_streaming_chunks_carry_iv() {
+    let key = h(KEY);
+    let orig: Vec<u8> = (0..96u8)
+        .map(|i| i.wrapping_mul(13).wrapping_add(5))
+        .collect();
+
+    let mut single_iv = h(IV32);
+    let mut single_ct = orig.clone();
+    ige_encrypt(&key, &mut single_iv, &mut single_ct).unwrap();
+
+    let mut stream_iv = h(IV32);
+    let mut chunk1 = orig[..32].to_vec();
+    let mut chunk2 = orig[32..48].to_vec();
+    let mut chunk3 = orig[48..96].to_vec();
+    ige_encrypt(&key, &mut stream_iv, &mut chunk1).unwrap();
+    ige_encrypt(&key, &mut stream_iv, &mut chunk2).unwrap();
+    ige_encrypt(&key, &mut stream_iv, &mut chunk3).unwrap();
+
+    let mut stream_ct = Vec::with_capacity(orig.len());
+    stream_ct.extend_from_slice(&chunk1);
+    stream_ct.extend_from_slice(&chunk2);
+    stream_ct.extend_from_slice(&chunk3);
+    assert_eq!(stream_ct, single_ct);
+    assert_eq!(stream_iv, single_iv);
+
+    // Decrypting across different chunk boundaries must also recover plaintext and IV.
+    let mut dec_single_iv = h(IV32);
+    let mut dec_single_pt = single_ct.clone();
+    ige_decrypt(&key, &mut dec_single_iv, &mut dec_single_pt).unwrap();
+    assert_eq!(dec_single_pt, orig);
+
+    let mut dec_stream_iv = h(IV32);
+    let mut d1 = single_ct[..16].to_vec();
+    let mut d2 = single_ct[16..80].to_vec();
+    let mut d3 = single_ct[80..96].to_vec();
+    ige_decrypt(&key, &mut dec_stream_iv, &mut d1).unwrap();
+    ige_decrypt(&key, &mut dec_stream_iv, &mut d2).unwrap();
+    ige_decrypt(&key, &mut dec_stream_iv, &mut d3).unwrap();
+
+    let mut dec_stream_pt = Vec::with_capacity(orig.len());
+    dec_stream_pt.extend_from_slice(&d1);
+    dec_stream_pt.extend_from_slice(&d2);
+    dec_stream_pt.extend_from_slice(&d3);
+    assert_eq!(dec_stream_pt, orig);
+    assert_eq!(dec_stream_iv, dec_single_iv);
 }
 
 #[test]
 fn ige_roundtrip_various_lengths() {
     let key = h(KEY);
-    let iv = h(IV32);
     for blocks in 1..=8usize {
         let mut data: Vec<u8> = (0..blocks * 16).map(|i| (i * 7 + 3) as u8).collect();
         let orig = data.clone();
-        ige_encrypt(&key, &iv, &mut data).unwrap();
+        let mut enc_iv = h(IV32);
+        let mut dec_iv = h(IV32);
+        ige_encrypt(&key, &mut enc_iv, &mut data).unwrap();
         assert_ne!(data, orig, "ciphertext should differ");
-        ige_decrypt(&key, &iv, &mut data).unwrap();
+        ige_decrypt(&key, &mut dec_iv, &mut data).unwrap();
         assert_eq!(data, orig, "roundtrip must recover plaintext");
     }
 }
@@ -83,9 +140,9 @@ fn ige_roundtrip_various_lengths() {
 #[test]
 fn ige_rejects_non_block_length() {
     let key = h(KEY);
-    let iv = h(IV32);
+    let mut iv = h(IV32);
     let mut data = vec![0u8; 20];
-    assert!(ige_encrypt(&key, &iv, &mut data).is_err());
+    assert!(ige_encrypt(&key, &mut iv, &mut data).is_err());
 }
 
 #[test]
@@ -126,4 +183,14 @@ fn pbkdf2_short_derivation() {
     let long = pbkdf2_hmac_sha512(b"pw", b"salt", 1000, 64);
     let short = pbkdf2_hmac_sha512(b"pw", b"salt", 1000, 32);
     assert_eq!(&long[..32], &short[..]);
+}
+
+#[test]
+fn pbkdf2_into_matches_allocating_for_multiple_lengths() {
+    for dk_len in [0usize, 1, 32, 64, 96, 128] {
+        let expected = pbkdf2_hmac_sha512(b"password", b"NaCl", 2048, dk_len);
+        let mut out = vec![0xAAu8; dk_len];
+        pbkdf2_hmac_sha512_into(b"password", b"NaCl", 2048, &mut out);
+        assert_eq!(out, expected, "dk_len={dk_len} mismatch");
+    }
 }

@@ -234,7 +234,6 @@ add_library(${NATIVE_LIB} SHARED
         ${CMAKE_CURRENT_SOURCE_DIR}/../../rust-jni/integration/jni_onload_stub.c
         audio.c
         webm_encoder.c
-        image.cpp
         intro/IntroRenderer.c
         SqliteWrapper.cpp
         utilities.cpp
@@ -244,10 +243,6 @@ add_library(${NATIVE_LIB} SHARED
         SensitiveRequestPolicy.cpp
         SensitiveRequestSwitch.cpp
         ffmpeg_jni.cc
-        fast-edge.cpp
-        genann.c
-        secureid_ocr.cpp
-        vpx_mem_wrapper.c
         tde2e/bridge.cpp
         native_crash_handler.cpp
         tests.cpp
@@ -280,7 +275,7 @@ set_property(SOURCE ${PRISMA_BRIDGE_SOURCES} APPEND PROPERTY
         COMPILE_DEFINITIONS BOOST_REGEX_STANDALONE)
 
 target_compile_options(${NATIVE_LIB} PUBLIC
-        -ffast-math -Oz -funroll-loops -ffast-math -fno-strict-aliasing -fno-math-errno)
+        -ffast-math -Oz -funroll-loops -fno-strict-aliasing -fno-math-errno)
 
 target_compile_definitions(${NATIVE_LIB} PUBLIC
         BSD=1 NULL=0 SOCKLEN_T=socklen_t ANDROID_NDK DISABLE_IMPORTGL AVOID_TABLES ANDROID_TILE_BASED_DECODE __STDC_CONSTANT_MACROS ANDROID_ARMV6_IDCT OPUS_BUILD FIXED_POINT USE_ALLOCA restrict= __EMX__ LOCALE_NOT_USED HAVE_LRINT HAVE_LRINTF)

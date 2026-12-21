@@ -58,8 +58,18 @@ object FenixAvatarShapes {
         }
     }
 
+    private class ScaledPathEntry {
+        var width: Float = -1f
+        var height: Float = -1f
+        val path: Path = Path()
+    }
+
     private val threadMatrix = object : ThreadLocal<Matrix>() {
         override fun initialValue(): Matrix = Matrix()
+    }
+
+    private val scaledPathCache = object : ThreadLocal<Array<ScaledPathEntry>>() {
+        override fun initialValue(): Array<ScaledPathEntry> = Array(SHAPE_COUNT) { ScaledPathEntry() }
     }
 
     @JvmStatic
@@ -99,13 +109,22 @@ object FenixAvatarShapes {
         outPath: Path,
     ) {
         val safeIdx = shapeIndex.coerceIn(0, SHAPE_COUNT - 1)
-        val unit = unitPaths[safeIdx]
-        val matrix = threadMatrix.get()!!
-        matrix.reset()
-        matrix.setScale(right - left, bottom - top)
-        matrix.postTranslate(left, top)
-        outPath.set(unit)
-        outPath.transform(matrix)
+        val w = right - left
+        val h = bottom - top
+        val cache = scaledPathCache.get()!![safeIdx]
+        if (cache.width != w || cache.height != h) {
+            val matrix = threadMatrix.get()!!
+            matrix.reset()
+            matrix.setScale(w, h)
+            cache.path.set(unitPaths[safeIdx])
+            cache.path.transform(matrix)
+            cache.width = w
+            cache.height = h
+        }
+        outPath.set(cache.path)
+        if (left != 0f || top != 0f) {
+            outPath.offset(left, top)
+        }
     }
 
     private inline fun buildPolarPath(samples: Int, radiusFn: (Double) -> Float): Path {
