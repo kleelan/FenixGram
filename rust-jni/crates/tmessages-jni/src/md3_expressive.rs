@@ -1,7 +1,5 @@
-//! High-performance MD3 Expressive spring physics, layout math, and ARGB blur
-//! routines exposed to FenixGram via JNI.
-
-use core::f32;
+//! High-performance MD3 Expressive spring physics, layout math, and low-RAM
+//! 1D-scratch ARGB box blur exposed to FenixGram via JNI.
 
 /// Maximum single integration sub-step (seconds) for unconditional spring stability.
 const MAX_SUBSTEP_DT: f32 = 0.004;
@@ -82,7 +80,6 @@ pub fn compute_toolbar_layout(
 
     for i in 0..tab_count {
         let dist = (clamped_progress - i as f32).abs().min(1.0);
-        // Smoothstep-like curve with slight expressive lift
         let w = 1.0 - dist;
         let weight = w * w * (3.0 - 2.0 * w);
 
@@ -91,12 +88,7 @@ pub fn compute_toolbar_layout(
         } else {
             collapsed_width + (expanded_width - collapsed_width) * weight
         };
-        let corner_factor = if compact {
-            // 0.5 (full circle) -> 0.30 (12dp rounded-square on a 40dp button)
-            0.50 - 0.20 * weight
-        } else {
-            0.50
-        };
+        let corner_factor = if compact { 0.50 - 0.20 * weight } else { 0.50 };
         let label_alpha = if compact { 0.0 } else { weight };
 
         let base = i * 4;
@@ -141,12 +133,10 @@ pub fn compute_chip_indicator(
     let x1 = tab_xs[to_idx] - pad_x;
     let w1 = tab_widths[to_idx] + pad_x * 2.0;
 
-    let t = progress;
-    let base_x = x0 + (x1 - x0) * t;
-    let base_w = w0 + (w1 - w0) * t;
+    let base_x = x0 + (x1 - x0) * progress;
+    let base_w = w0 + (w1 - w0) * progress;
 
-    // Subtle expressive stretch mid-flight proportional to travel distance.
-    let clamped_t = t.clamp(0.0, 1.0);
+    let clamped_t = progress.clamp(0.0, 1.0);
     let mid_bell = 4.0 * clamped_t * (1.0 - clamped_t);
     let stretch = if from_idx != to_idx {
         ((x1 - x0).abs() * 0.10).min(14.0) * mid_bell
@@ -155,6 +145,130 @@ pub fn compute_chip_indicator(
     };
 
     Some((base_x - stretch * 0.5, (base_w + stretch).max(1.0)))
+}
+
+/// Applies a 3-pass separable box blur in-place over `[x0..x0+region_w, 0..region_h]`
+/// inside a pre-sliced contiguous band of `rows` with row stride `width`.
+///
+/// Uses a single 1D scratch line buffer (`max(region_w, region_h) * 4` bytes) instead
+/// of a full 2D region copy.
+pub fn blur_argb_rows(
+    rows: &mut [i32],
+    width: usize,
+    x0: usize,
+    region_w: usize,
+    region_h: usize,
+    radius: usize,
+) {
+    if width == 0
+        || region_w == 0
+        || region_h == 0
+        || radius == 0
+        || x0.saturating_add(region_w) > width
+        || rows.len() < region_h.saturating_mul(width)
+    {
+        return;
+    }
+
+    let r = radius.min(region_w.max(region_h)).max(1);
+    let mut line = vec![0i32; region_w.max(region_h)];
+
+    for _pass in 0..3 {
+        // Horizontal pass: copy each row slice into 1D scratch, write averaged pixels back.
+        for row in 0..region_h {
+            let row_start = row * width + x0;
+            let row_slice = &mut rows[row_start..row_start + region_w];
+            line[..region_w].copy_from_slice(row_slice);
+
+            let mut sum_a = 0i32;
+            let mut sum_r = 0i32;
+            let mut sum_g = 0i32;
+            let mut sum_b = 0i32;
+            let mut count = 0i32;
+
+            let init_end = (r + 1).min(region_w);
+            for &p in &line[..init_end] {
+                sum_a += (p >> 24) & 0xff;
+                sum_r += (p >> 16) & 0xff;
+                sum_g += (p >> 8) & 0xff;
+                sum_b += p & 0xff;
+                count += 1;
+            }
+
+            for (col, dst) in row_slice.iter_mut().enumerate() {
+                *dst = ((sum_a / count) << 24)
+                    | ((sum_r / count) << 16)
+                    | ((sum_g / count) << 8)
+                    | (sum_b / count);
+
+                let add_col = col + r + 1;
+                if add_col < region_w {
+                    let p = line[add_col];
+                    sum_a += (p >> 24) & 0xff;
+                    sum_r += (p >> 16) & 0xff;
+                    sum_g += (p >> 8) & 0xff;
+                    sum_b += p & 0xff;
+                    count += 1;
+                }
+                if col >= r {
+                    let p = line[col - r];
+                    sum_a -= (p >> 24) & 0xff;
+                    sum_r -= (p >> 16) & 0xff;
+                    sum_g -= (p >> 8) & 0xff;
+                    sum_b -= p & 0xff;
+                    count -= 1;
+                }
+            }
+        }
+
+        // Vertical pass: copy each column into 1D scratch, write averaged pixels back.
+        for col in 0..region_w {
+            let px = x0 + col;
+            for (row, slot) in line[..region_h].iter_mut().enumerate() {
+                *slot = rows[row * width + px];
+            }
+
+            let mut sum_a = 0i32;
+            let mut sum_r = 0i32;
+            let mut sum_g = 0i32;
+            let mut sum_b = 0i32;
+            let mut count = 0i32;
+
+            let init_end = (r + 1).min(region_h);
+            for &p in &line[..init_end] {
+                sum_a += (p >> 24) & 0xff;
+                sum_r += (p >> 16) & 0xff;
+                sum_g += (p >> 8) & 0xff;
+                sum_b += p & 0xff;
+                count += 1;
+            }
+
+            for row in 0..region_h {
+                rows[row * width + px] = ((sum_a / count) << 24)
+                    | ((sum_r / count) << 16)
+                    | ((sum_g / count) << 8)
+                    | (sum_b / count);
+
+                let add_row = row + r + 1;
+                if add_row < region_h {
+                    let p = line[add_row];
+                    sum_a += (p >> 24) & 0xff;
+                    sum_r += (p >> 16) & 0xff;
+                    sum_g += (p >> 8) & 0xff;
+                    sum_b += p & 0xff;
+                    count += 1;
+                }
+                if row >= r {
+                    let p = line[row - r];
+                    sum_a -= (p >> 24) & 0xff;
+                    sum_r -= (p >> 16) & 0xff;
+                    sum_g -= (p >> 8) & 0xff;
+                    sum_b -= p & 0xff;
+                    count -= 1;
+                }
+            }
+        }
+    }
 }
 
 /// Applies a fast 3-pass separable box blur (Gaussian approximation) in-place
@@ -181,106 +295,7 @@ pub fn blur_argb_region(
         return;
     }
 
-    let region_w = x1 - x0;
-    let region_h = y1 - y0;
-    let r = radius.min(region_w.max(region_h)).max(1);
-    let mut temp = vec![0i32; region_w * region_h];
-
-    for _pass in 0..3 {
-        // Horizontal pass: pixels -> temp
-        for row in 0..region_h {
-            let py = y0 + row;
-            let row_offset = py * width;
-            let out_offset = row * region_w;
-
-            let mut sum_a = 0i32;
-            let mut sum_r = 0i32;
-            let mut sum_g = 0i32;
-            let mut sum_b = 0i32;
-            let mut count = 0i32;
-
-            let init_end = (r + 1).min(region_w);
-            for dx in 0..init_end {
-                let p = pixels[row_offset + x0 + dx];
-                sum_a += (p >> 24) & 0xff;
-                sum_r += (p >> 16) & 0xff;
-                sum_g += (p >> 8) & 0xff;
-                sum_b += p & 0xff;
-                count += 1;
-            }
-
-            for col in 0..region_w {
-                temp[out_offset + col] = ((sum_a / count) << 24)
-                    | ((sum_r / count) << 16)
-                    | ((sum_g / count) << 8)
-                    | (sum_b / count);
-
-                let add_col = col + r + 1;
-                if add_col < region_w {
-                    let p = pixels[row_offset + x0 + add_col];
-                    sum_a += (p >> 24) & 0xff;
-                    sum_r += (p >> 16) & 0xff;
-                    sum_g += (p >> 8) & 0xff;
-                    sum_b += p & 0xff;
-                    count += 1;
-                }
-                if col >= r {
-                    let rem_col = col - r;
-                    let p = pixels[row_offset + x0 + rem_col];
-                    sum_a -= (p >> 24) & 0xff;
-                    sum_r -= (p >> 16) & 0xff;
-                    sum_g -= (p >> 8) & 0xff;
-                    sum_b -= p & 0xff;
-                    count -= 1;
-                }
-            }
-        }
-
-        // Vertical pass: temp -> pixels
-        for col in 0..region_w {
-            let px = x0 + col;
-
-            let mut sum_a = 0i32;
-            let mut sum_r = 0i32;
-            let mut sum_g = 0i32;
-            let mut sum_b = 0i32;
-            let mut count = 0i32;
-
-            let init_end = (r + 1).min(region_h);
-            for dy in 0..init_end {
-                let p = temp[dy * region_w + col];
-                sum_a += (p >> 24) & 0xff;
-                sum_r += (p >> 16) & 0xff;
-                sum_g += (p >> 8) & 0xff;
-                sum_b += p & 0xff;
-                count += 1;
-            }
-
-            for row in 0..region_h {
-                pixels[(y0 + row) * width + px] = ((sum_a / count) << 24)
-                    | ((sum_r / count) << 16)
-                    | ((sum_g / count) << 8)
-                    | (sum_b / count);
-
-                let add_row = row + r + 1;
-                if add_row < region_h {
-                    let p = temp[add_row * region_w + col];
-                    sum_a += (p >> 24) & 0xff;
-                    sum_r += (p >> 16) & 0xff;
-                    sum_g += (p >> 8) & 0xff;
-                    sum_b += p & 0xff;
-                    count += 1;
-                }
-                if row >= r {
-                    let rem_row = row - r;
-                    let p = temp[rem_row * region_w + col];
-                    sum_a -= (p >> 24) & 0xff;
-                    sum_r -= (p >> 16) & 0xff;
-                    sum_g -= (p >> 8) & 0xff;
-                    sum_b -= p & 0xff;
-                    count -= 1;
-                }
-            }
-        }
-    }
+    let start = y0 * width;
+    let end = y1 * width;
+    blur_argb_rows(&mut pixels[start..end], width, x0, x1 - x0, y1 - y0, radius);
 }

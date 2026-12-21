@@ -304,6 +304,7 @@ androidComponents {
 }
 
 apply from: "$projectDir/gradle/extera-python.gradle"
+apply from: "$projectDir/gradle/fenix-rust.gradle"
 
 repositories {
     maven {

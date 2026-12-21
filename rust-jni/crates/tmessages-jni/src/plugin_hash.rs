@@ -1,11 +1,4 @@
-//! Fast file hashing used by the plugin system's signature verification.
-//!
-//! `SignedArtifact`/`SdkSignature` verify fetched plugin-SDK archives with
-//! `SHA-256`, and the analyzer helpers with `SHA-1`. Doing that on the
-//! Kotlin/JVM side (`MessageDigest`) is correct but pays JNI + Digest overhead
-//! per update. Hashing straight from Rust over a buffered file read avoids the
-//! interpreter/bytecode layer. The functions return `None` on any I/O error so
-//! the caller keeps the existing JVM implementation as a fallback.
+//! Fast SHA-256 hashing used by plugin SDK signature verification.
 
 use std::fs::File;
 use std::io::Read;
@@ -13,17 +6,19 @@ use std::path::Path;
 
 use sha2::{Digest, Sha256};
 
-fn hex(bytes: &[u8]) -> String {
+#[inline]
+fn digest_to_hex(digest: &[u8; 32]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for &b in bytes {
-        out.push(HEX[(b >> 4) as usize] as char);
-        out.push(HEX[(b & 0x0f) as usize] as char);
+    let mut out = [0u8; 64];
+    for (i, &b) in digest.iter().enumerate() {
+        out[i * 2] = HEX[(b >> 4) as usize];
+        out[i * 2 + 1] = HEX[(b & 0x0f) as usize];
     }
-    out
+    // Safe: `HEX` contains only lowercase ASCII hex bytes.
+    unsafe { String::from_utf8_unchecked(out.to_vec()) }
 }
 
-/// SHA-256 of a file as lowercase hex, or `None` on error.
+/// SHA-256 of a file as lowercase hex, or `None` on I/O error.
 pub fn sha256_file(path: &Path) -> Option<String> {
     let mut file = File::open(path).ok()?;
     let mut hasher = Sha256::new();
@@ -35,11 +30,12 @@ pub fn sha256_file(path: &Path) -> Option<String> {
         }
         hasher.update(&buf[..read]);
     }
-    Some(hex(&hasher.finalize()))
+    let digest: [u8; 32] = hasher.finalize().into();
+    Some(digest_to_hex(&digest))
 }
 
-/// SHA-256 of an in-memory buffer as lowercase hex. Used for small payloads
-/// (e.g. verifying an update payload) without a JVM `MessageDigest`.
+/// SHA-256 of an in-memory buffer as lowercase hex.
 pub fn sha256_bytes(bytes: &[u8]) -> String {
-    hex(&Sha256::digest(bytes))
+    let digest: [u8; 32] = Sha256::digest(bytes).into();
+    digest_to_hex(&digest)
 }

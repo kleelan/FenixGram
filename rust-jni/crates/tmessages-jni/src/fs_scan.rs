@@ -1,13 +1,15 @@
-//! Directory scanning / cleanup helpers, ported from `listdir()`, `getDirSize()`,
-//! `clearDir()` and `getLastUsageFileTime()` in the original `jni.c`.
+//! Iterative directory scanning / cleanup and symlink resolution helpers,
+//! ported from `listdir()`, `getDirSize()`, `clearDir()`, `getLastUsageFileTime()`
+//! in `jni.c` and `readlink()` / `readlinkFd()` in `utilities.cpp`.
 //!
-//! The document-type filters intentionally reproduce the original bit of
-//! quirky logic (including how the `tgs`/`webm` and `tmp`/`temp`/`preload`
-//! extension tests are grouped) so behaviour is identical.
+//! Uses an explicit heap stack instead of recursion (immune to call-stack overflow
+//! on deep trees) and inspects raw filename bytes directly without UTF-8 conversion
+//! allocations or skipping non-UTF-8 Linux/Android paths.
 
 use std::fs;
+use std::path::{Path, PathBuf};
 
-// Document-type constants from the original source.
+// Document-type constants matching the original C implementation.
 pub const DOCTYPE_ALL: i32 = 0;
 pub const DOCTYPE_OTHER_THAN_MUSIC: i32 = 1;
 pub const DOCTYPE_MUSIC: i32 = 2;
@@ -15,19 +17,18 @@ pub const DOCTYPE_EMOJI: i32 = 3;
 pub const DOCTYPE_TEMP: i32 = 4;
 pub const DOCTYPE_OTHER: i32 = 5;
 
-// scan() modes.
 const MODE_SIZE: i32 = 0;
 const MODE_CLEAN: i32 = 1;
 
-/// Total size in bytes of the regular files under `path`, honouring the
+/// Total size in bytes of the regular files under `path`, honoring the
 /// document-type filter and optional recursion.
 pub fn dir_size(path: &str, doc_type: i32, subdirs: bool) -> i64 {
-    scan(path, MODE_SIZE, doc_type, 0, subdirs)
+    scan(Path::new(path), MODE_SIZE, doc_type, 0, subdirs)
 }
 
 /// Delete regular files older than `time` (unix seconds) under `path`.
 pub fn clear_dir(path: &str, doc_type: i32, time: i64, subdirs: bool) {
-    let _ = scan(path, MODE_CLEAN, doc_type, time, subdirs);
+    let _ = scan(Path::new(path), MODE_CLEAN, doc_type, time, subdirs);
 }
 
 /// Last access time (falling back to modification time) of `path`, in unix
@@ -46,99 +47,131 @@ pub fn last_usage_file_time(path: &str) -> i64 {
     }
 }
 
-fn scan(dir: &str, mode: i32, doc_type: i32, time: i64, subdirs: bool) -> i64 {
-    let mut value: i64 = 0;
-    let reader = match fs::read_dir(dir) {
-        Ok(r) => r,
-        Err(_) => return 0,
+/// Resolves a symlink target path, returning `None` if reading fails.
+pub fn read_symlink(path: &Path) -> Option<String> {
+    let target = fs::read_link(path).ok()?;
+    Some(target.to_string_lossy().into_owned())
+}
+
+/// Resolves the path referenced by an open Unix file descriptor via `/proc/self/fd/<fd>`.
+#[cfg(unix)]
+pub fn read_fd_symlink(fd: i32) -> Option<String> {
+    let mut path_buf = [0u8; 32];
+    let prefix = b"/proc/self/fd/";
+    let mut len = prefix.len();
+    path_buf[..len].copy_from_slice(prefix);
+
+    let mut digits = [0u8; 12];
+    let mut dlen = 0usize;
+    let mut n = if fd < 0 {
+        path_buf[len] = b'-';
+        len += 1;
+        (fd as i64).unsigned_abs()
+    } else {
+        fd as u64
     };
-
-    for entry in reader.flatten() {
-        let name_os = entry.file_name();
-        let name = name_os.to_string_lossy();
-        let bytes = name.as_bytes();
-        let len = bytes.len();
-
-        if bytes.first() == Some(&b'.') {
-            continue;
+    if n == 0 {
+        digits[0] = b'0';
+        dlen = 1;
+    } else {
+        while n > 0 {
+            digits[dlen] = b'0' + (n % 10) as u8;
+            dlen += 1;
+            n /= 10;
         }
+    }
+    for i in (0..dlen).rev() {
+        path_buf[len] = digits[i];
+        len += 1;
+    }
 
-        if doc_type > 0 && len > 4 {
-            let is_music = bytes[len - 4] == b'.'
-                && (((bytes[len - 3] | 0x20) == b'm'
-                    && (bytes[len - 2] | 0x20) == b'p'
-                    && bytes[len - 1] == b'3')
-                    || ((bytes[len - 3] | 0x20) == b'm'
-                        && bytes[len - 2] == b'4'
-                        && (bytes[len - 1] | 0x20) == b'a'));
+    let path_str = core::str::from_utf8(&path_buf[..len]).ok()?;
+    read_symlink(Path::new(path_str))
+}
 
-            let is_emoji = (bytes[len - 4] == b'.'
-                && (bytes[len - 3] | 0x20) == b't'
-                && (bytes[len - 2] | 0x20) == b'g'
-                && (bytes[len - 1] | 0x20) == b's')
-                || (len > 5
-                    && bytes[len - 5] == b'.'
-                    && (bytes[len - 4] | 0x20) == b'w'
-                    && (bytes[len - 3] | 0x20) == b'e'
-                    && (bytes[len - 2] | 0x20) == b'b'
-                    && (bytes[len - 1] | 0x20) == b'm');
+#[cfg(not(unix))]
+pub fn read_fd_symlink(_fd: i32) -> Option<String> {
+    None
+}
 
-            let is_temp = (bytes[len - 4] == b'.'
-                && (bytes[len - 3] | 0x20) == b't'
-                && (bytes[len - 2] | 0x20) == b'm'
-                && (bytes[len - 1] | 0x20) == b'p')
-                || (len > 5
-                    && bytes[len - 5] == b'.'
-                    && (bytes[len - 4] | 0x20) == b't'
-                    && (bytes[len - 3] | 0x20) == b'e'
-                    && (bytes[len - 2] | 0x20) == b'm'
-                    && (bytes[len - 1] | 0x20) == b'p')
-                || (len > 8
-                    && bytes[len - 8] == b'.'
-                    && (bytes[len - 7] | 0x20) == b'p'
-                    && (bytes[len - 6] | 0x20) == b'r'
-                    && (bytes[len - 5] | 0x20) == b'e'
-                    && (bytes[len - 4] | 0x20) == b'l'
-                    && (bytes[len - 3] | 0x20) == b'o'
-                    && (bytes[len - 2] | 0x20) == b'a'
-                    && (bytes[len - 1] | 0x20) == b'd');
+#[inline]
+fn ends_with_ext_ci(bytes: &[u8], ext: &[u8]) -> bool {
+    let ext_len = ext.len();
+    bytes.len() > ext_len + 1
+        && bytes[bytes.len() - ext_len - 1] == b'.'
+        && bytes[bytes.len() - ext_len..]
+            .iter()
+            .zip(ext.iter())
+            .all(|(&a, &b)| {
+                if b.is_ascii_alphabetic() {
+                    (a | 0x20) == b
+                } else {
+                    a == b
+                }
+            })
+}
 
-            let skip = (is_music && doc_type == DOCTYPE_OTHER_THAN_MUSIC)
-                || (!is_music && doc_type == DOCTYPE_MUSIC)
-                || (is_emoji && doc_type == DOCTYPE_OTHER)
-                || (!is_emoji && doc_type == DOCTYPE_EMOJI)
-                || (is_temp && doc_type == DOCTYPE_OTHER)
-                || (!is_temp && doc_type == DOCTYPE_TEMP);
+#[inline]
+fn should_skip_doctype(bytes: &[u8], doc_type: i32) -> bool {
+    if doc_type <= 0 || bytes.len() <= 4 {
+        return false;
+    }
+    let is_music = ends_with_ext_ci(bytes, b"mp3") || ends_with_ext_ci(bytes, b"m4a");
+    let is_emoji = ends_with_ext_ci(bytes, b"tgs") || ends_with_ext_ci(bytes, b"webm");
+    let is_temp = ends_with_ext_ci(bytes, b"tmp")
+        || ends_with_ext_ci(bytes, b"temp")
+        || ends_with_ext_ci(bytes, b"preload");
 
-            if skip {
+    (is_music && doc_type == DOCTYPE_OTHER_THAN_MUSIC)
+        || (!is_music && doc_type == DOCTYPE_MUSIC)
+        || (is_emoji && doc_type == DOCTYPE_OTHER)
+        || (!is_emoji && doc_type == DOCTYPE_EMOJI)
+        || (is_temp && doc_type == DOCTYPE_OTHER)
+        || (!is_temp && doc_type == DOCTYPE_TEMP)
+}
+
+fn scan(root: &Path, mode: i32, doc_type: i32, time: i64, subdirs: bool) -> i64 {
+    let mut value: i64 = 0;
+    let mut stack: Vec<PathBuf> = vec![root.to_path_buf()];
+
+    while let Some(dir) = stack.pop() {
+        let reader = match fs::read_dir(&dir) {
+            Ok(r) => r,
+            Err(_) => continue,
+        };
+
+        for entry in reader.flatten() {
+            let name_os = entry.file_name();
+            let bytes = name_os.as_encoded_bytes();
+
+            if bytes.first() == Some(&b'.') {
                 continue;
             }
-        }
+            if should_skip_doctype(bytes, doc_type) {
+                continue;
+            }
 
-        let full = entry.path();
+            let full = entry.path();
+            // Mirror readdir's d_type check (does not follow symlinks).
+            let is_dir_entry = entry.file_type().map(|t| t.is_dir()).unwrap_or(false);
 
-        // C uses readdir's d_type for the directory test, which does not follow
-        // symlinks, so we mirror that with DirEntry::file_type().
-        let is_dir_entry = entry.file_type().map(|t| t.is_dir()).unwrap_or(false);
-
-        if is_dir_entry {
-            if subdirs {
-                if let Some(s) = full.to_str() {
-                    value += scan(s, mode, doc_type, time, subdirs);
+            if is_dir_entry {
+                if subdirs {
+                    stack.push(full);
                 }
-            }
-        } else if mode == MODE_SIZE {
-            // stat(2) follows symlinks, so use fs::metadata.
-            if let Ok(m) = fs::metadata(&full) {
-                value += m.len() as i64;
-            }
-        } else if mode == MODE_CLEAN {
-            if let Ok(m) = fs::metadata(&full) {
-                let at = atime_secs(&m);
-                let mt = mtime_secs(&m);
-                let stale = if at != 0 { at < time } else { mt < time };
-                if stale {
-                    let _ = fs::remove_file(&full);
+            } else if mode == MODE_SIZE {
+                // Mirror stat(2) (follows symlinks).
+                if let Ok(m) = fs::metadata(&full) {
+                    value += m.len() as i64;
+                }
+            } else if mode == MODE_CLEAN {
+                if let Ok(m) = fs::metadata(&full) {
+                    let at = atime_secs(&m);
+                    let mt = mtime_secs(&m);
+                    let stale = if at != 0 { at < time } else { mt < time };
+                    if stale {
+                        let _ = fs::remove_file(&full);
+                    }
                 }
             }
         }
@@ -174,6 +207,6 @@ fn mtime_secs(m: &fs::Metadata) -> i64 {
 /// Convert a Windows FILETIME (100ns since 1601-01-01) to unix seconds.
 #[cfg(windows)]
 fn filetime_to_unix(filetime: u64) -> i64 {
-    const FILETIME_UNIX_EPOCH: u64 = 11_644_473_600; // seconds between 1601 and 1970
+    const FILETIME_UNIX_EPOCH: u64 = 11_644_473_600;
     (filetime / 10_000_000) as i64 - FILETIME_UNIX_EPOCH as i64
 }
